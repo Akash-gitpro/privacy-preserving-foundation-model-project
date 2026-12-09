@@ -41,7 +41,7 @@ def split_by_group(
         by_ds[r.dataset].append(r)
 
     out: Split = {"train": [], "val": [], "test": []}
-    for ds, recs in sorted(by_ds.items()):
+    for _ds, recs in sorted(by_ds.items()):
         n_subjects = len({r.subject for r in recs})
         key = (lambda r: r.subject) if n_subjects >= 5 else (lambda r: r.video_id)
         groups: dict[str, list[VideoRecord]] = defaultdict(list)
@@ -105,3 +105,19 @@ def assert_no_leak(split: Split) -> None:
 def split_to_ids(split: Split) -> dict[str, list[str]]:
     """JSON-friendly version of a split (only uids)."""
     return {k: [r.uid for r in v] for k, v in split.items()}
+
+
+def split_from_ids(records: list[VideoRecord], ids: dict[str, list[str]]) -> Split:
+    """Inverse of :func:`split_to_ids`: rebuild a split from a saved ``split.json``.
+
+    Used so a student or pose model is trained and tested on exactly the same
+    videos as the teacher it is compared with (the teacher never saw the test set).
+    Videos listed in ``ids`` but missing from ``records`` are reported.
+    """
+    by_uid = {r.uid: r for r in records}
+    missing = [u for part in ids.values() for u in part if u not in by_uid]
+    if missing:
+        raise KeyError(f"{len(missing)} videos of the saved split are not in the indexes, e.g. {missing[:3]}")
+    out = {k: sorted((by_uid[u] for u in v), key=lambda r: r.uid) for k, v in ids.items()}
+    assert_no_leak(out)
+    return out
