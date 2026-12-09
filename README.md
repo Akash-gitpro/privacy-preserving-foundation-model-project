@@ -15,15 +15,16 @@ camera / phone (IP Webcam) ─► YOLO-pose + ByteTrack ─► privacy filter �
 
 ```
 configs/            YAML configs (training, cross-dataset, vision) + zones/
-docs/               datasets.md (downloads, licences), privacy.md, roadmap.md
+docs/               datasets.md (downloads, licences), privacy.md, edge_models.md, roadmap.md
 notebooks/          colab_train.ipynb: GPU training on Colab / Kaggle
-scripts/            command-line entry points (download, prepare, train, eval, live demo, zone tool)
+scripts/            command-line entry points (download, prepare, train, distil, pose, benchmark, compare, live demo, zones)
 src/falldet/
   data/             VideoRecord index, dataset parsers, frame cache, clip windows, leak-free splits
-  models/           VideoMAE backbone + LoRA
-  train/            frozen-feature baseline, LoRA training loop, experiment runner
-  eval/             clip metrics, video-level alarms / false alarms
-  detect/           probabilities -> fall events (consecutive-clip rule)
+  models/           VideoMAE backbone + LoRA, X3D students, self-describing checkpoints
+  skeleton/         YOLO-pose keypoint sequences, ST-GCN / GRU pose models
+  train/            frozen-feature baseline, LoRA, distillation, pose baseline, shared training loop
+  eval/             clip metrics, false alarms per hour, hard negatives, benchmark, comparison table
+  detect/           probabilities -> fall events; live fall detector for the demo
   vision/           sources (webcam/IP Webcam/RTSP/file), YOLO-pose tracking, privacy, zones, crops, pipeline
   voice/ severity/ risk/ alerts/ dashboard/    later build steps (see docs/roadmap.md)
 tests/              pytest suite (runs on CPU, no dataset needed)
@@ -89,6 +90,19 @@ validation F1; early stopping on validation loss. The original notebook's
 F1 = 1.0 came from a 14-video UR-Fall test set; cross-dataset testing is the
 number that matters for a real ward.
 
+## 4. Edge student, pose baseline, speed and comparison table
+
+```bash
+python scripts/train.py configs/train_urfall.yaml --models lora   # teacher (VideoMAE + LoRA) -> runs/urfall
+python scripts/train_student.py configs/distill.yaml              # X3D-S student -> runs/urfall_student
+python scripts/train_pose.py configs/pose.yaml                    # ST-GCN on keypoints -> runs/urfall_pose
+python scripts/benchmark.py --device cuda --out results/bench_laptop_gpu.json
+python scripts/compare.py runs/urfall runs/urfall_student runs/urfall_pose --bench results/bench_laptop_gpu.json
+python scripts/demo_live.py --source 0 --fall-model runs/urfall_student/student_best.pt
+```
+
+Details, privacy variants and what each number means: [docs/edge_models.md](docs/edge_models.md).
+
 ## Status
 
-Steps 1-2 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
+Steps 1-3 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
