@@ -1,0 +1,7 @@
+# All public fall datasets + hard negatives, split by subject inside each dataset.
+# Inherits every other value from train_urfall.yaml (see scripts/train.py --base).
+paths:
+  out_dir: runs/all
+data:
+  datasets: [urfall, le2i, upfall, caucafall, gmdcsa24, kinetics_neg]
+  protocol: within

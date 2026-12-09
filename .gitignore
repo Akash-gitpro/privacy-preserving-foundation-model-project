@@ -221,3 +221,30 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------
+# Project-specific: never commit data, weights or run outputs
+# ---------------------------------------------------------------
+/data/
+/datasets/
+/falldet_data/
+/models/
+/weights/
+/runs/
+/outputs/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.safetensors
+*.npy
+*.npz
+*.zip
+*.tar.gz
+*.mp4
+*.avi
+*.mov
+*.mkv
+# local per-camera zone files are site-specific
+configs/zones/*.json
+!configs/zones/example_zones.json

@@ -1,0 +1,8 @@
+# Leave-one-dataset-out: train on all but one dataset, test on the held-out one.
+# scripts/eval_cross_dataset.py loops test_dataset over every fall dataset.
+paths:
+  out_dir: runs/cross_dataset
+data:
+  datasets: [urfall, le2i, upfall, caucafall, gmdcsa24, kinetics_neg]
+  protocol: lodo
+  test_dataset: urfall
