@@ -1,0 +1,31 @@
+# Step 3: pose baseline (skeleton sequence model on YOLO-pose keypoints).
+# Inherits data / detect settings from train_urfall.yaml.
+#   python scripts/train_pose.py configs/pose.yaml                    # ST-GCN
+#   python scripts/train_pose.py configs/pose.yaml pose.arch=gru      # GRU
+# Cross-modal distillation from the video teacher (after scripts/train_student.py):
+#   python scripts/train_pose.py configs/pose.yaml pose.teacher_logits=runs/urfall_student/teacher_logits.npz \
+#       paths.out_dir=runs/urfall_pose_kd
+paths:
+  out_dir: runs/urfall_pose
+
+pose:
+  arch: stgcn                     # stgcn | gru
+  arch_kwargs: {}
+  split_from: runs/urfall         # reuse the teacher's split.json (null = make a new split)
+  keypoint_dir: data/cache/keypoints
+  weights: yolo11n-pose.pt        # YOLO-pose used to extract keypoints (same as the live demo)
+  imgsz: 320                      # cached frames are 224 px; YOLO runs on a 320 px upscale
+  conf: 0.25
+  min_conf: 0.2                   # keypoints below this confidence are treated as missing
+  num_frames: 32                  # keypoints are cheap: use every frame of the window
+  hard_neg_weight: 2.0
+  teacher_logits: null            # path to teacher_logits.npz for cross-modal KD
+  temperature: 4.0
+  alpha: 0.5
+  train:
+    lr: 2.0e-3
+    weight_decay: 0.01
+    batch: 32
+    max_epochs: 60
+    patience: 8
+    amp: false

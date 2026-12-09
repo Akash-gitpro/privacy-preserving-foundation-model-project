@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from ..eval.metrics import video_level, window_metrics
+from ..eval.report import run_meta, summarize_model
 from ..models.videomae import add_lora, build_videomae, count_trainable, tiny_videomae
 from ..utils.seed import seed_everything
 from .baseline import extract_features, make_lr, select_C
@@ -39,17 +39,11 @@ def run_experiment(cfg: dict, out_dir: str | Path, models: tuple[str, ...] = ("b
     data = prepare(cfg, out_dir)
     if not data.windows["train"] or not data.windows["test"]:
         raise RuntimeError("No train or test clips; check the dataset indexes and cache.")
-    det = cfg["detect"]
-    results: dict[str, dict] = {}
+
+    results: dict[str, dict] = {"meta": run_meta(cfg)}
 
     def summarize(name: str, p_train, y_train, p_val, p_test) -> None:
-        y_val, y_test = data.labels("val"), data.labels("test")
-        results[name] = {
-            "train_f1": window_metrics(y_train, p_train, det["threshold"])["f1"],
-            "val_f1": window_metrics(y_val, p_val, det["threshold"])["f1"] if len(y_val) else float("nan"),
-            "test": window_metrics(y_test, p_test, det["threshold"]),
-            "test_video": video_level(data.windows["test"], p_test, data.has_fall, det["threshold"], det["min_consecutive"]),
-        }
+        results[name] = summarize_model(data, cfg, p_train, y_train, p_val, p_test)
         np.save(out_dir / f"test_probs_{name}.npy", p_test)
         log.info("%s: %s", name, json.dumps(results[name]))
 
@@ -65,6 +59,7 @@ def run_experiment(cfg: dict, out_dir: str | Path, models: tuple[str, ...] = ("b
         summarize("baseline", final.predict_proba(Xtv)[:, 1], ytv, p_val, final.predict_proba(feats["test"])[:, 1])
         results["baseline"]["C"] = best_C
         results["baseline"]["cv_f1"] = cv[best_C]
+        results["baseline"]["arch"] = "videomae_base_frozen_lr"
         del bb
 
     if "lora" in models:
@@ -83,6 +78,9 @@ def run_experiment(cfg: dict, out_dir: str | Path, models: tuple[str, ...] = ("b
         p_te, _ = predict(best, data.windows["test"], data.frames, cfg, device)
         summarize("lora", p_tr, data.labels("train"), p_val, p_te)
         results["lora"]["epochs_run"] = len(hist)
+        results["lora"]["arch"] = "videomae_base_lora" if not cfg["model"].get("tiny") else "videomae_tiny_lora"
+        results["lora"]["params"] = tot
+        results["lora"]["trainable_params"] = tr
 
     if {"baseline", "lora"} <= results.keys():
         results["chosen_on_val"] = "lora" if results["lora"]["val_f1"] >= results["baseline"]["val_f1"] else "baseline"

@@ -1,0 +1,28 @@
+# Step 3: distil the VideoMAE + LoRA teacher into a small live student (X3D-S).
+# Inherits everything else (data, detect, ...) from train_urfall.yaml.
+#   1) python scripts/train.py configs/train_urfall.yaml --models lora          # teacher -> runs/urfall
+#   2) python scripts/train_student.py configs/distill.yaml                       # student -> runs/urfall_student
+# Privacy variant: train the teacher AND the student with the same data.privacy, e.g.
+#   python scripts/train_student.py configs/distill.yaml data.privacy=skeleton \
+#       distill.teacher_run=runs/urfall_skeleton paths.out_dir=runs/urfall_skeleton_student
+paths:
+  out_dir: runs/urfall_student
+
+distill:
+  teacher_run: runs/urfall        # needs split.json + videomae_lora_best/ from scripts/train.py
+  teacher_logits: null            # path to a teacher_logits.npz made elsewhere (e.g. Colab); null = <out_dir>/teacher_logits.npz
+  student: x3d_s                  # x3d_xs | x3d_s | x3d_m | tiny3d
+  pretrained: true                # Kinetics-400 weights for X3D (downloaded once)
+  num_frames: null                # frames per clip (from data.window); null = native: X3D-XS 4, X3D-S 13, X3D-M 16
+  temperature: 4.0                # softens teacher probabilities
+  alpha: 0.5                      # weight of the hard-label loss; (1 - alpha) on the teacher (KD) loss
+  gate_wrong_teacher: true        # no KD on clips where the teacher is wrong
+  hard_neg_weight: 2.0            # yoga / floor sitting / prayer clips count double in the hard-label loss
+  train:
+    lr: 1.0e-3
+    weight_decay: 0.05
+    batch: 8                      # X3D-S at 160 px fits 8 clips on a 4 GB GPU with AMP
+    accum: 1
+    max_epochs: 25
+    patience: 5
+    amp: true

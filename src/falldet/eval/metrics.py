@@ -53,3 +53,63 @@ def video_level(
         "false_alarm_videos": sum(alarm[u] for u in adls),
         "false_alarm_rate": round(sum(alarm[u] for u in adls) / len(adls), 4) if adls else float("nan"),
     }
+
+
+def _alarm_events_by_video(
+    windows: Sequence[Window], probs: Sequence[float], threshold: float, min_consecutive: int
+) -> dict[str, tuple[int, int]]:
+    """``uid -> (number of alarm events, last window start)`` for every video."""
+    by: dict[str, list[tuple[int, float]]] = defaultdict(list)
+    for w, p in zip(windows, probs, strict=True):
+        by[w.uid].append((w.start, float(p)))
+    out = {}
+    for uid, v in by.items():
+        v.sort()
+        out[uid] = (len(find_events([p for _, p in v], threshold, min_consecutive)), v[-1][0])
+    return out
+
+
+def false_alarms_per_hour(
+    windows: Sequence[Window],
+    probs: Sequence[float],
+    has_fall: dict[str, bool],
+    fps: float,
+    window: int,
+    threshold: float = 0.5,
+    min_consecutive: int = 2,
+) -> dict[str, float]:
+    """Alarm events per hour of **non-fall** video: the number a nurse actually feels.
+
+    Only videos without any fall are counted, so every event in them is false.
+    Duration of a video is taken as (last clip start + clip length) / fps.
+    """
+    ev = _alarm_events_by_video(windows, probs, threshold, min_consecutive)
+    adl = [u for u in ev if not has_fall.get(u, False)]
+    hours = sum((ev[u][1] + window) / fps for u in adl) / 3600.0
+    n = sum(ev[u][0] for u in adl)
+    return {
+        "false_alarm_events": int(n),
+        "nonfall_hours": round(hours, 4),
+        "false_alarms_per_hour": round(n / hours, 3) if hours > 0 else float("nan"),
+    }
+
+
+def hard_negative_metrics(
+    windows: Sequence[Window],
+    probs: Sequence[float],
+    hard_negative: dict[str, bool],
+    threshold: float = 0.5,
+    min_consecutive: int = 2,
+) -> dict[str, float | int]:
+    """Lying != fall check: how often look-alike activities (yoga, floor sitting, prayer...) raise an alarm."""
+    idx = [i for i, w in enumerate(windows) if hard_negative.get(w.uid, False)]
+    if not idx:
+        return {"hard_neg_clips": 0, "hard_neg_clip_fpr": float("nan"), "hard_neg_videos": 0, "hard_neg_alarm_rate": float("nan")}
+    p = np.asarray(probs)[idx]
+    ev = _alarm_events_by_video([windows[i] for i in idx], p, threshold, min_consecutive)
+    return {
+        "hard_neg_clips": len(idx),
+        "hard_neg_clip_fpr": round(float((p >= threshold).mean()), 4),
+        "hard_neg_videos": len(ev),
+        "hard_neg_alarm_rate": round(sum(n > 0 for n, _ in ev.values()) / len(ev), 4),
+    }

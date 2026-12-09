@@ -15,6 +15,7 @@ from torch import nn
 from ..data.clip_dataset import make_loader
 from ..data.windows import Window
 from ..eval.metrics import window_metrics
+from ..models.student import forward_logits
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ def predict(model: nn.Module, windows: list[Window], frames, cfg: dict, device: 
     loader = make_loader(windows, frames, batch_size=8, num_workers=cfg["train"]["num_workers"], window=d["window"], num_frames=d["num_frames"])
     for x, y in loader:
         with torch.autocast("cuda", dtype=torch.float16, enabled=device == "cuda"):
-            logits = model(pixel_values=x.to(device)).logits.float()
+            logits = forward_logits(model, x.to(device)).float()
         if loss_fn is not None:
             loss_sum += loss_fn(logits, y.to(device)).item() * len(y)
         probs.append(logits.softmax(-1)[:, 1].cpu().numpy())

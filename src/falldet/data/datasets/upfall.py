@@ -79,7 +79,7 @@ def _tag_segments(csv_path: Path) -> list[list[float]] | None:
         return None
     t0 = samples[0][0]
     segs = []
-    for (t, tag), nxt in zip(samples, samples[1:] + [samples[-1]]):
+    for (t, tag), nxt in zip(samples, samples[1:] + [samples[-1]], strict=True):
         if tag in FALL_IDS or tag == 20:
             segs.append([round(t - t0, 4), round(max(nxt[0], t) - t0 + 1e-3, 4)])
     return merge_segments(segs, gap=0.2)
