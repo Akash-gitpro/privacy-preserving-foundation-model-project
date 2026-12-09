@@ -1,1 +1,94 @@
-# privacy-preserving-foundation-model-project
+# Privacy-Preserving Foundation Model for Fall Detection
+
+Transformer-based fall detection for **hospitals and old-age homes**, built on the
+**VideoMAE** video foundation model fine-tuned with **LoRA**, with a
+privacy-first vision front end (face blur / skeleton-only video), per-person
+tracking and room zones.
+
+```
+camera / phone (IP Webcam) ─► YOLO-pose + ByteTrack ─► privacy filter ─► per-person clips ─► VideoMAE+LoRA ─► fall events
+                                     │                    (blur / skeleton)                                     │
+                                     └──► room zones (bed / floor / chair) ─────────────────────────────────────┘
+```
+
+## Repository layout
+
+```
+configs/            YAML configs (training, cross-dataset, vision) + zones/
+docs/               datasets.md (downloads, licences), privacy.md, roadmap.md
+notebooks/          colab_train.ipynb: GPU training on Colab / Kaggle
+scripts/            command-line entry points (download, prepare, train, eval, live demo, zone tool)
+src/falldet/
+  data/             VideoRecord index, dataset parsers, frame cache, clip windows, leak-free splits
+  models/           VideoMAE backbone + LoRA
+  train/            frozen-feature baseline, LoRA training loop, experiment runner
+  eval/             clip metrics, video-level alarms / false alarms
+  detect/           probabilities -> fall events (consecutive-clip rule)
+  vision/           sources (webcam/IP Webcam/RTSP/file), YOLO-pose tracking, privacy, zones, crops, pipeline
+  voice/ severity/ risk/ alerts/ dashboard/    later build steps (see docs/roadmap.md)
+tests/              pytest suite (runs on CPU, no dataset needed)
+```
+
+## Setup (laptop, VS Code)
+
+```bash
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+# install the CUDA build of PyTorch for the RTX 3050 Ti first: https://pytorch.org/get-started/locally/
+pip install -r requirements-dev.txt
+pip install -e .
+pytest                                                   # ~1 min on CPU
+```
+
+## 1. Live vision demo (webcam or phone)
+
+```bash
+python scripts/demo_live.py --source 0                                    # laptop webcam, faces blurred
+python scripts/demo_live.py --source ipwebcam:192.168.1.5 --privacy skeleton
+python scripts/demo_live.py --source clip.mp4 --no-show --save runs/demo.mp4
+```
+
+Phone camera: install **IP Webcam** (Android), tap *Start server*, put phone and
+laptop on the same Wi-Fi, and use the IP the app shows. In the window: `q` quit,
+`p` cycle privacy mode, `z` toggle zones.
+
+Mark the room zones once per camera (bed, floor, chair, door, bathroom):
+
+```bash
+python scripts/mark_zones.py --source ipwebcam:192.168.1.5 --camera room1   # writes configs/zones/room1.json
+python scripts/demo_live.py --source ipwebcam:192.168.1.5 --zones configs/zones/room1.json
+```
+
+## 2. Data
+
+```bash
+python scripts/download_datasets.py urfall gmdcsa24        # automatic downloads
+python scripts/download_datasets.py le2i upfall caucafall  # prints manual-download steps
+python scripts/download_kinetics_negatives.py --per-class 40   # hard negatives (yoga, sleeping, ...)
+python scripts/prepare_dataset.py urfall --cache           # index + 224px/30fps frame cache
+python scripts/prepare_dataset.py urfall --cache --privacy skeleton   # privacy-filtered cache
+```
+
+See **[docs/datasets.md](docs/datasets.md)** for every dataset's source, licence and layout.
+
+## 3. Training and evaluation (GPU: Colab / Kaggle, or the laptop)
+
+```bash
+python scripts/train.py configs/train_urfall.yaml                       # = original notebook
+python scripts/train.py configs/train_all.yaml train.batch=2            # all datasets + hard negatives
+python scripts/train.py configs/train_urfall.yaml data.privacy=skeleton # train/test on skeleton video
+python scripts/eval_cross_dataset.py configs/cross_dataset.yaml         # leave-one-dataset-out table
+```
+
+Each run writes `runs/<name>/results.json` (window F1/AUC, falls detected,
+false-alarm videos), `split.json` and the best LoRA adapter.
+On Colab, open `notebooks/colab_train.ipynb`.
+
+**Anti-overfitting / honesty rules kept from the notebook:** split by subject
+(or video), never by clip; test set used once at the end; model choice on
+validation F1; early stopping on validation loss. The original notebook's
+F1 = 1.0 came from a 14-video UR-Fall test set; cross-dataset testing is the
+number that matters for a real ward.
+
+## Status
+
+Steps 1-2 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
