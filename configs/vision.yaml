@@ -1,0 +1,13 @@
+# Live vision front end (scripts/demo_live.py --config configs/vision.yaml)
+source: "0"                     # 0 = laptop webcam | video.mp4 | ipwebcam:192.168.1.5 | http://IP:8080/video
+pose:
+  weights: yolo11n-pose.pt      # downloaded automatically on first run (git-ignored)
+  tracker: bytetrack.yaml       # or botsort.yaml
+  conf: 0.35
+  imgsz: 640                    # 480 on CPU for speed
+  device: null                  # null = auto (cuda:0 if available)
+privacy: blur_face              # none | blur_face | blur_person | skeleton
+fail_safe: true                 # pixelate whole frame when nobody is detected (blur modes)
+zones: configs/zones/example_zones.json
+clip_len: 32                    # frames buffered per person for the fall model
+crop_size: 224
