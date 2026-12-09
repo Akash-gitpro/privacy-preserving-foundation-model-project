@@ -28,7 +28,7 @@ def runs_to_segments(mask: Sequence[bool] | np.ndarray, fps: float, offset_frame
     padded = np.concatenate([[False], m, [False]])
     edges = np.flatnonzero(padded[1:] != padded[:-1])
     starts, ends = edges[0::2], edges[1::2]  # ends are exclusive
-    return [[round((s + offset_frames) / fps, 4), round((e + offset_frames) / fps, 4)] for s, e in zip(starts, ends)]
+    return [[round((s + offset_frames) / fps, 4), round((e + offset_frames) / fps, 4)] for s, e in zip(starts, ends, strict=True)]
 
 
 def merge_segments(segs: list[list[float]], gap: float = 0.0) -> list[list[float]]:
