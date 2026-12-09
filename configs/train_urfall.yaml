@@ -1,0 +1,51 @@
+# Reproduces the original Colab notebook (VideoMAE + LoRA on UR-Fall), now as a script.
+# Override anything from the command line, e.g.:
+#   python scripts/train.py configs/train_urfall.yaml train.max_epochs=20 data.privacy=skeleton
+seed: 42
+
+paths:
+  raw_root: data/raw        # data/raw/<dataset>/...   (see docs/datasets.md)
+  cache_dir: data/cache     # decoded .npy frames
+  out_dir: runs/urfall      # results, split.json, LoRA adapter
+
+data:
+  index_dir: data/index     # data/index/<dataset>.jsonl, written by scripts/prepare_dataset.py
+  datasets: [urfall]
+  protocol: within          # within = split by subject/video | lodo = leave-one-dataset-out
+  test_dataset: null        # used when protocol = lodo
+  val_frac: 0.2
+  test_frac: 0.2
+  privacy: rgb              # which cache to train on: rgb | blur_face | blur_person | skeleton
+  size: 224                 # frames resized to size x size (whole scene, no crop)
+  fps: 30                   # every video resampled to this frame rate
+  window: 32                # frames per clip (~1.07 s at 30 fps)
+  num_frames: 16            # frames fed to VideoMAE (every 2nd frame of the window)
+  stride: 8                 # new clip every 8 frames (~0.27 s)
+  pos_frac: 0.5             # clip = FALL if >= 50% of its frames are fall/lying-after-fall
+
+model:
+  id: MCG-NJU/videomae-base-finetuned-kinetics
+  tiny: false               # true = random 2-layer VideoMAE (offline smoke tests only)
+
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.1
+
+train:
+  lr: 2.0e-4
+  weight_decay: 0.05
+  batch: 4                  # RTX 3050 Ti 4 GB: keep 2-4 with AMP; Colab T4: 4-8
+  accum: 2
+  max_epochs: 12
+  patience: 3
+  num_workers: 2
+  amp: true
+
+baseline:
+  Cs: [0.001, 0.01, 0.1, 1.0]
+  folds: 5
+
+detect:
+  threshold: 0.5
+  min_consecutive: 2        # alarm only if >= 2 consecutive clips say fall
