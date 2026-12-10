@@ -84,9 +84,24 @@ def draw_severity(frame: np.ndarray, persons: list[Person], results: dict) -> np
 BANNER_COLORS = {"red": (0, 0, 255), "amber": (0, 150, 255), "green": (0, 150, 0)}
 
 
-def draw_alarm_banner(frame: np.ndarray, text: str, color: str = "red") -> np.ndarray:
-    """Banner along the bottom edge (in place): red = alert, amber = checking, green = cancelled."""
+def draw_alarm_banner(frame: np.ndarray, text: str, color: str = "red", row: int = 0) -> np.ndarray:
+    """Banner along the bottom edge (in place): red = alert, amber = checking / warning, green = cancelled.
+
+    ``row=1`` draws it just above the bottom one (fall prevention warnings, step 6).
+    """
     h, w = frame.shape[:2]
-    cv2.rectangle(frame, (0, h - 34), (w, h), BANNER_COLORS[color], -1)
-    cv2.putText(frame, text, (10, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2, cv2.LINE_AA)
+    y = h - 34 * row
+    cv2.rectangle(frame, (0, y - 34), (w, y), BANNER_COLORS[color], -1)
+    cv2.putText(frame, text, (10, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2, cv2.LINE_AA)
+    return frame
+
+
+def draw_unsteady(frame: np.ndarray, persons: list[Person], tracks: set[int]) -> np.ndarray:
+    """Amber ``UNSTEADY`` box around people who just lost their balance (in place)."""
+    for p in persons:
+        if p.track_id in tracks:
+            x1, y1, x2, y2 = (int(v) for v in p.box)
+            cv2.rectangle(frame, (x1, y1), (x2, y2), BANNER_COLORS["amber"], 3)
+            cv2.putText(frame, "UNSTEADY", (x1 + 3, min(frame.shape[0] - 5, y2 + 40)), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
+                        BANNER_COLORS["amber"], 2, cv2.LINE_AA)
     return frame

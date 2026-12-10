@@ -29,7 +29,8 @@ src/falldet/
   uncertainty/      temperature scaling, MC dropout, triage thresholds (step 4)
   voice/            "Are you okay?": text-to-speech, mic, Whisper-tiny, answer meaning (step 4)
   severity/         fall severity 0-100: features, monotone model, expert + nurse labels, live monitor (step 5)
-  risk/ alerts/ dashboard/    later build steps (see docs/roadmap.md)
+  risk/             unsteady warning, bed-exit alert, passive gait / chair-rise, fall-risk score (step 6)
+  alerts/ dashboard/          later build steps (see docs/roadmap.md)
 tests/              pytest suite (runs on CPU, no dataset needed)
 ```
 
@@ -141,6 +142,19 @@ python scripts/demo_live.py --source 0 --fall-model runs/hardneg_student/student
 
 Details, label source and limits: [docs/severity.md](docs/severity.md).
 
+## 7. Fall prevention: unsteady warning, bed exit, fall-risk score
+
+Works from keypoints and zones only, with or without a fall model: an amber warning when someone
+loses balance, an alert when a resident sits up or leaves the bed at night, and a slow 0-100
+fall-risk score per room built from walking speed, step regularity and chair-rise time over days.
+
+```bash
+python scripts/demo_live.py --source ipwebcam:192.168.1.5 --zones configs/zones/room1.json
+python scripts/risk_report.py                    # score, reason and daily trend per room
+```
+
+Details and limits: [docs/fall_prevention.md](docs/fall_prevention.md).
+
 ## Status
 
-Steps 1-5 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
+Steps 1-6 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).

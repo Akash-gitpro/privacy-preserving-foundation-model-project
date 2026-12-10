@@ -19,6 +19,10 @@
     python scripts/demo_live.py --source 0 --fall-model runs/urfall_student/student_best.pt --voice mic
 
     # step 5: every alarm gets a severity score 0-100 (on by default; --no-severity to turn off)
+    # step 6: unsteady (pre-fall) warning, bed-exit alert, gait / chair-rise measurements for the
+    #         fall-risk score (on by default, also without --fall-model; --no-risk to turn off)
+    python scripts/demo_live.py --source ipwebcam:192.168.1.5 --zones configs/zones/room1.json
+    python scripts/risk_report.py
 
 Keys in the window: q quit | p cycle privacy mode | z toggle zones | o / h answer "okay" / "help" (--voice keys)
 Everything shown or saved is privacy-filtered; raw frames are never written,
@@ -38,9 +42,10 @@ import yaml
 
 from falldet.detect.live import SCENE, LiveFallDetector
 from falldet.detect.verify import CANCELLED, FallVerifier, camera_ok_map
+from falldet.risk import RiskSuite
 from falldet.severity import RED, SeverityModel, SeverityMonitor, change_event
 from falldet.vision import PRIVACY_MODES, PoseTracker, VisionPipeline, ZoneMap, open_source
-from falldet.vision.draw import draw_alarm_banner, draw_fall_scores, draw_severity
+from falldet.vision.draw import draw_alarm_banner, draw_fall_scores, draw_severity, draw_unsteady
 
 
 def load_severity(path: str) -> SeverityMonitor | None:
@@ -75,6 +80,9 @@ def main() -> None:
     ap.add_argument("--voice-config", default="configs/voice.yaml")
     ap.add_argument("--severity-config", default="configs/severity.yaml")
     ap.add_argument("--no-severity", action="store_true", help="do not score fall severity (step 5)")
+    ap.add_argument("--risk-config", default="configs/risk.yaml")
+    ap.add_argument("--no-risk", action="store_true", help="no pre-fall / bed-exit / fall-risk measurements (step 6)")
+    ap.add_argument("--camera", help="name for this camera's fall-risk file runs/risk/<camera>.jsonl (default: from the zones file)")
     ap.add_argument("--events", type=Path, default=Path("runs/events.jsonl"), help="alert / cancel decisions are appended here")
     args = ap.parse_args()
 
@@ -103,19 +111,30 @@ def main() -> None:
         vcfg = yaml.safe_load(open(args.voice_config)) if Path(args.voice_config).exists() else {}
         voice = build_voice(args.voice or vcfg.get("mode", "keys"), vcfg)
         verifier = FallVerifier(voice, vcfg.get("verify"))
-        args.events.parent.mkdir(parents=True, exist_ok=True)
-        events_f = open(args.events, "a")
         print(f"voice check: {args.voice or vcfg.get('mode', 'keys')} | decisions -> {args.events}")
         severity = None if args.no_severity else load_severity(args.severity_config)
 
+    risk = None
+    if not args.no_risk:
+        rcfg = yaml.safe_load(open(args.risk_config)) if Path(args.risk_config).exists() else {}
+        risk = RiskSuite(rcfg, zone_map, camera=args.camera)
+        print(f"fall prevention: unsteady warning on | bed exit {'on' if risk.bed else 'off (no bed zone)'} "
+              f"| risk measurements -> {risk.store.path}")
+    if fall or risk:
+        args.events.parent.mkdir(parents=True, exist_ok=True)
+        events_f = open(args.events, "a")
+
     def write_event(d: dict) -> None:
-        who = "scene" if d["key"] == SCENE else f"ID {d['key']}"
+        if risk and d["kind"] == "alert":
+            risk.record_fall(d)
+        who = d["bed"] if "bed" in d else "scene" if d["key"] == SCENE else f"ID {d['key']}"
         sev = f" | severity {d['severity']} {d['band'].upper()}: {d['severity_reason']}" \
             if "severity" in d and not d["reason"].startswith("severity") else ""
         print(f"[{time.strftime('%H:%M:%S')}] {d['kind'].upper()} {who} [{d.get('priority') or '-'}]: {d['reason']}{sev}")
         events_f.write(json.dumps(d | {"time": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
         events_f.flush()
 
+    risk_banner = None
     writer, log_f, show_zones = None, (open(args.log, "w") if args.log else None), True
     n, t_last, fps = 0, time.time(), 0.0
     with open_source(source) as cam:
@@ -177,6 +196,14 @@ def main() -> None:
                 elif fo.alarms:
                     who = "" if SCENE in fo.alarms else " - ID " + ", ".join(map(str, sorted(fo.alarms)))
                     draw_alarm_banner(vis, "FALL DETECTED" + who)
+            if risk:
+                revents, _ = risk.update(t, res.persons, *res.privacy_frame.shape[1::-1])
+                for e in revents:
+                    write_event(e.to_dict())
+                    risk_banner = (e.reason.upper(), t + 6.0)
+                draw_unsteady(vis, res.persons, risk.unsteady_tracks(t))
+                if risk_banner and t < risk_banner[1]:
+                    draw_alarm_banner(vis, risk_banner[0], "amber", row=1)
             if args.save:
                 if writer is None:
                     args.save.parent.mkdir(parents=True, exist_ok=True)
@@ -211,6 +238,10 @@ def main() -> None:
         log_f.close()
     if events_f:
         events_f.close()
+    if risk:
+        r = risk.score()
+        print(f"fall risk ({risk.store.path.stem}): {r['score'] if r['score'] is not None else '-'} {r['band'] or ''} "
+              f"| {r['reason']} | {r['n_walks']} walks, {r['n_rises']} chair rises (python scripts/risk_report.py)")
     cv2.destroyAllWindows() if not args.no_show else None
     print(f"processed {n} frames")
 
