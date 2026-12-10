@@ -127,3 +127,13 @@ def test_tiny_teacher_to_student(tmp_path):
     assert (out / "teacher_logits.npz").exists()
     model, info = load_checkpoint(out / "student_best.pt")
     assert info["meta"]["num_frames"] == 8 and info["meta"]["input"] == "scene"
+    # step 4: calibration fitted on validation clips, stored in the checkpoint and the results
+    cal = info["meta"]["calibration"]
+    assert cal["temperature"] > 0 and cal["mc_samples"] == 10 and 0 < cal["t_low"] <= cal["t_high"]
+    unc = res["student"]["uncertainty"]
+    assert unc["calibration"] == cal and {"ece_before", "ece_after", "confident_share", "missed_falls"} <= unc["test"].keys()
+    # a run made before step 4 can be calibrated afterwards
+    from falldet.train.distill import calibrate_student_run
+
+    again = calibrate_student_run(cfg, out)
+    assert again["calibration"]["mc_samples"] == 10

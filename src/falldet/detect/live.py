@@ -18,6 +18,12 @@ Inputs:
 
 Alarms: per track, ``min_consecutive`` positive model runs in a row raise one
 alarm; it re-arms after the probability drops below the threshold.
+
+Uncertainty (step 4): when the checkpoint carries a ``calibration`` block
+(written after training, see :mod:`falldet.uncertainty`), logits are divided
+by the fitted temperature, the model runs ``mc_samples`` MC-dropout passes in
+one batch, the alarm threshold is the triage ``t_low`` and every new alarm is
+tagged ``confident`` (alert at once) or ``uncertain`` (ask the person first).
 """
 
 from __future__ import annotations
@@ -33,6 +39,8 @@ import torch
 from ..data.clip_dataset import clip_tensor
 from ..models.checkpoint import load_checkpoint
 from ..skeleton.features import normalize_clip
+from ..uncertainty.mc import mc_logits, mc_probs
+from ..uncertainty.policy import TriagePolicy
 from ..vision.crops import crop_person
 from ..vision.pipeline import FrameResult
 
@@ -89,6 +97,8 @@ class StreamingAlarm:
 @dataclass
 class LiveOutput:
     scores: dict[int, float] = field(default_factory=dict)  # key (track id or SCENE) -> last fall probability
+    uncertainty: dict[int, float] = field(default_factory=dict)  # key -> MC-dropout spread of that probability
+    triage: dict[int, str] = field(default_factory=dict)  # new alarm key -> "confident" | "uncertain"
     alarms: set[int] = field(default_factory=set)  # keys currently in alarm
     new_alarms: list[int] = field(default_factory=list)  # keys whose alarm started on this frame
     ran: bool = False  # whether the model ran on this frame
@@ -104,6 +114,7 @@ class LiveFallDetector:
         threshold: float | None = None,
         every_s: float | None = None,
         forget_s: float = 2.0,
+        mc_samples: int | None = None,
     ) -> None:
         m = info["meta"]
         self.model, self.kind, self.device = model.to(device).eval(), info["kind"], device
@@ -114,13 +125,21 @@ class LiveFallDetector:
             raise ValueError("video models take input 'scene' or 'crop'")
         self.duration = m["window"] / m["fps"]
         self.n, self.size, self.min_conf = m["num_frames"], m.get("size", 224), m.get("min_conf", 0.2)
-        self.threshold = m.get("threshold", 0.5) if threshold is None else threshold
+        cal = m.get("calibration") or {}
+        self.calibrated = bool(cal)
+        self.temperature = float(cal.get("temperature", 1.0))
+        self.mc_samples = int(mc_samples if mc_samples is not None else cal.get("mc_samples", 1))
+        self.policy = TriagePolicy.from_dict(cal) if cal else TriagePolicy(m.get("threshold", 0.5), 1.01)
+        if threshold is not None:  # manual threshold wins over the calibrated one
+            self.policy.t_low = threshold
+        self.threshold = self.policy.t_low
         self.min_consecutive = m.get("min_consecutive", 2)
         self.every_s = every_s if every_s is not None else 8 / m["fps"]  # training stride: 8 frames
         self.forget_s = forget_s
         self.buffers: dict[int, TimedBuffer] = {}
         self.alarm: dict[int, StreamingAlarm] = {}
         self.scores: dict[int, float] = {}
+        self.uncertainty: dict[int, float] = {}
         self.last_run = float("-inf")
 
     @classmethod
@@ -161,7 +180,7 @@ class LiveFallDetector:
         for key, item in self._items(res).items():
             self.buffers.setdefault(key, TimedBuffer(self.duration * 1.5)).push(t, item)
         for key in [k for k, b in self.buffers.items() if t - b.last_time > self.forget_s]:
-            for d in (self.buffers, self.alarm, self.scores):
+            for d in (self.buffers, self.alarm, self.scores, self.uncertainty):
                 d.pop(key, None)
         out = LiveOutput()
         if t - self.last_run >= self.every_s:
@@ -170,13 +189,15 @@ class LiveFallDetector:
                 self.last_run, out.ran = t, True
                 x = torch.stack([self._tensor(v) for v in ready.values()]).to(self.device)
                 with torch.autocast("cuda", dtype=torch.float16, enabled=self.device == "cuda"):
-                    logits = self.model(x)
-                probs = logits.float().softmax(-1)[:, 1].cpu().numpy()
-                for key, p in zip(ready, probs, strict=True):
-                    self.scores[key] = float(p)
+                    logits = mc_logits(self.model, x, self.mc_samples)
+                probs, spread = mc_probs(logits.cpu(), self.temperature)
+                for key, p, u in zip(ready, probs, spread, strict=True):
+                    self.scores[key], self.uncertainty[key] = float(p), float(u)
                     al = self.alarm.setdefault(key, StreamingAlarm(self.threshold, self.min_consecutive))
                     if al.update(float(p)):
                         out.new_alarms.append(key)
+                        out.triage[key] = self.policy.decide(float(p), float(u))
         out.scores = dict(self.scores)
+        out.uncertainty = dict(self.uncertainty)
         out.alarms = {k for k, a in self.alarm.items() if a.active}
         return out

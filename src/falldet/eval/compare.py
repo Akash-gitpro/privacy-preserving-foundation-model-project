@@ -22,7 +22,7 @@ BENCH_NAME = {
 
 COLUMNS = (
     "model", "arch", "privacy", "test_set", "f1", "precision", "recall", "auc", "video_recall",
-    "false_alarm_rate", "false_alarms_per_hour", "hard_neg_alarm_rate", "params_m", "latency_ms", "clips_per_s", "run",
+    "false_alarm_rate", "false_alarms_per_hour", "hard_neg_alarm_rate", "ece", "voice_check_share", "params_m", "latency_ms", "clips_per_s", "run",
 )
 
 
@@ -47,6 +47,9 @@ def rows_from_results(path: Path) -> list[dict[str, Any]]:
             "false_alarm_rate": r.get("test_video", {}).get("false_alarm_rate"),
             "false_alarms_per_hour": r.get("test_alarms", {}).get("false_alarms_per_hour"),
             "hard_neg_alarm_rate": r.get("test_hard_negatives", {}).get("hard_neg_alarm_rate"),
+            # step 4 (calibrated live models only): calibration error, share of clips sent to the voice check
+            "ece": r.get("uncertainty", {}).get("test", {}).get("ece_after"),
+            "voice_check_share": r.get("uncertainty", {}).get("test", {}).get("uncertain_share"),
             "params_m": round(r["params"] / 1e6, 2) if r.get("params") else None,
             "run": str(Path(path).parent),
         })

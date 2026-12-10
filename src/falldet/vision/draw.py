@@ -36,14 +36,20 @@ def draw_status(frame: np.ndarray, text: str, fps: float | None = None) -> np.nd
     return frame
 
 
-def draw_fall_scores(frame: np.ndarray, persons: list[Person], scores: dict[int, float], alarms: set[int]) -> np.ndarray:
-    """Fall probability under each tracked person; red box when that person is in alarm (in place).
+def draw_fall_scores(frame: np.ndarray, persons: list[Person], scores: dict[int, float], alarms: set[int],
+                     uncertainty: dict[int, float] | None = None) -> np.ndarray:
+    """Fall probability (+/- MC-dropout spread) under each tracked person; red box when in alarm (in place).
 
     Key ``-1`` is a whole-frame (scene) score, written under the status bar.
     """
+    unc = uncertainty or {}
+
+    def txt(k: int) -> str:
+        return f"p={scores[k]:.2f}" + (f"+/-{unc[k]:.2f}" if unc.get(k) else "")
+
     if -1 in scores:
         c = (0, 0, 255) if -1 in alarms else (0, 200, 0)
-        cv2.putText(frame, f"scene fall p={scores[-1]:.2f}", (6, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.6, c, 2, cv2.LINE_AA)
+        cv2.putText(frame, f"scene fall {txt(-1)}", (6, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.6, c, 2, cv2.LINE_AA)
     for p in persons:
         if p.track_id not in scores:
             continue
@@ -52,14 +58,17 @@ def draw_fall_scores(frame: np.ndarray, persons: list[Person], scores: dict[int,
         c = (0, 0, 255) if alarm else (0, 200, 0)
         if alarm:
             cv2.rectangle(frame, (x1, y1), (x2, y2), c, 4)
-        label = f"{'FALL ' if alarm else ''}p={scores[p.track_id]:.2f}"
+        label = f"{'FALL ' if alarm else ''}{txt(p.track_id)}"
         cv2.putText(frame, label, (x1 + 3, min(frame.shape[0] - 5, y2 + 18)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, c, 2, cv2.LINE_AA)
     return frame
 
 
-def draw_alarm_banner(frame: np.ndarray, text: str) -> np.ndarray:
-    """Red banner along the bottom edge (in place)."""
+BANNER_COLORS = {"red": (0, 0, 255), "amber": (0, 150, 255), "green": (0, 150, 0)}
+
+
+def draw_alarm_banner(frame: np.ndarray, text: str, color: str = "red") -> np.ndarray:
+    """Banner along the bottom edge (in place): red = alert, amber = checking, green = cancelled."""
     h, w = frame.shape[:2]
-    cv2.rectangle(frame, (0, h - 34), (w, h), (0, 0, 255), -1)
+    cv2.rectangle(frame, (0, h - 34), (w, h), BANNER_COLORS[color], -1)
     cv2.putText(frame, text, (10, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2, cv2.LINE_AA)
     return frame
