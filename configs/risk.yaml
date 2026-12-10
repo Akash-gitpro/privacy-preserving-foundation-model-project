@@ -1,0 +1,19 @@
+# Step 6: fall prevention (scripts/demo_live.py, scripts/risk_report.py)
+days: 7                           # the fall-risk score uses the last 7 days of measurements
+single_person_only: true          # measure gait / chair rises only when one person is in view (not staff)
+instability:                      # pre-fall warning
+  lean_bh: 0.25                   # hips this far (body heights) sideways from the ankles
+  tip_deg_s: 120                  # trunk tipping this fast (deg/s)
+  buckle_bh_s: 0.8                # hips dropping this fast while upright
+  hold_s: 0.25
+  cooldown_s: 10
+bed_exit:
+  active_hours: "21:00-07:00"     # "always" for high-risk patients, "never" to switch off
+  confirm_s: 2.0
+  empty_s: 60.0                   # bed looks empty but nobody seen leaving: wait this long
+  warn_sit_up: true               # early warning when they sit up
+gait:
+  person_height_m: 1.65           # resident's height: turns body heights per second into m/s
+  walk_bh_s: 0.15
+  min_walk_s: 3.0
+weights: {}                       # override factor weights, e.g. {slow_gait: 0.3}
