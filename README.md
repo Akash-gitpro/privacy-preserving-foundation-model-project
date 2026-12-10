@@ -82,7 +82,14 @@ python scripts/eval_cross_dataset.py configs/cross_dataset.yaml         # leave-
 
 Each run writes `runs/<name>/results.json` (window F1/AUC, falls detected,
 false-alarm videos), `split.json` and the best LoRA adapter.
-On Colab, open `notebooks/colab_train.ipynb`.
+
+**Colab / Kaggle (recommended for the teacher):** open `notebooks/colab_train.ipynb`
+(Colab: *File → Open notebook → GitHub*; Kaggle: *File → Import notebook*), pick a T4 GPU,
+add a `GH_TOKEN` secret and *Run all*. It downloads the data, trains the teacher with the hard
+negatives, distils the X3D-S student, trains the pose baseline (plain and distilled),
+benchmarks them and writes `results/<run>_comparison.md`. Data and runs stay on Google Drive,
+so after a disconnect *Run all* again: finished steps are skipped. The last cell downloads a zip
+with the models; unzip it in the repo folder on the laptop.
 
 **Anti-overfitting / honesty rules kept from the notebook:** split by subject
 (or video), never by clip; test set used once at the end; model choice on

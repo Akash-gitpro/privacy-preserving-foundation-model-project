@@ -108,3 +108,16 @@ def test_comparison_table(tmp_path):
     assert "x3d_s" in md and "yolo11n-pose" in md and md.count("\n|") >= 3
     write_csv(rows, tmp_path / "t.csv")
     assert (tmp_path / "t.csv").read_text().count("\n") == 3
+
+
+def test_comparison_keeps_pose_with_and_without_kd(tmp_path):
+    meta = {"datasets": ["urfall"], "protocol": "within", "privacy": "keypoints"}
+    for name, kd in (("pose", False), ("pose_kd", True)):
+        (tmp_path / name).mkdir()
+        block = _result("stgcn", "keypoints", 0.8, 290_000) | {"cross_modal_kd": kd}
+        (tmp_path / name / "results.json").write_text(json.dumps({"meta": meta, "pose_stgcn": block}))
+    bench = tmp_path / "bench.json"
+    bench.write_text(json.dumps({"results": [{"model": "stgcn", "kind": "pose", "latency_ms": 2.0, "clips_per_s": 500.0, "params": 290_000}]}))
+    rows, _, _ = build_table([tmp_path / "pose", tmp_path / "pose_kd"], bench)
+    assert [r["model"] for r in rows] == ["pose_stgcn", "pose_stgcn+kd"]
+    assert all(r["latency_ms"] == 2.0 for r in rows)
