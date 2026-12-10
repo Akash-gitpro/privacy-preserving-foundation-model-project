@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Privacy-preserving, transformer-based fall detection for hospitals and old-age homes"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -23,6 +23,7 @@ markers = [
 [tool.ruff]
 line-length = 110
 target-version = "py310"
+extend-exclude = ["notebooks/original_urfall_videomae_lora.ipynb"]   # your original notebook, kept as it was
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B"]

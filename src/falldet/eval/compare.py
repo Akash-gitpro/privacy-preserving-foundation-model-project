@@ -39,8 +39,9 @@ def rows_from_results(path: Path) -> list[dict[str, Any]]:
     for name, r in res.items():
         if not isinstance(r, dict) or "test" not in r:
             continue
+        kd = "+kd" if r.get("cross_modal_kd") else ""  # pose model distilled from the video teacher
         rows.append({
-            "model": name, "arch": r.get("arch", name), "privacy": meta.get("privacy", "rgb"), "test_set": _test_set(meta),
+            "model": name + kd, "arch": r.get("arch", name) + kd, "privacy": meta.get("privacy", "rgb"), "test_set": _test_set(meta),
             "f1": r["test"]["f1"], "precision": r["test"]["precision"], "recall": r["test"]["recall"], "auc": r["test"]["auc"],
             "video_recall": r.get("test_video", {}).get("video_recall"),
             "false_alarm_rate": r.get("test_video", {}).get("false_alarm_rate"),
@@ -73,7 +74,8 @@ def build_table(run_dirs: list[Path], bench: Path | None = None) -> tuple[list[d
             if key in seen:  # e.g. the teacher block repeated inside a student run
                 continue
             seen.add(key)
-            b = by.get(BENCH_NAME.get(r["arch"], r["arch"]))
+            arch = r["arch"].removesuffix("+kd")
+            b = by.get(BENCH_NAME.get(arch, arch))
             if b:
                 r["latency_ms"], r["clips_per_s"] = b["latency_ms"], b["clips_per_s"]
                 r["params_m"] = r["params_m"] or round(b["params"] / 1e6, 2)
