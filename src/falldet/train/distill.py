@@ -37,8 +37,9 @@ from torch import nn
 from ..data.clip_dataset import ClipDataset
 from ..data.windows import Window
 from ..eval.report import run_meta, save_results, summarize_model
-from ..models.checkpoint import save_checkpoint
+from ..models.checkpoint import load_checkpoint, save_checkpoint
 from ..models.student import SPECS, build_student, forward_logits
+from ..uncertainty.evaluate import calibrate_model
 from ..utils.seed import seed_everything
 from .data import PreparedData, prepare
 from .loop import Indexed, WeightedCE, fit, predict_probs
@@ -221,10 +222,11 @@ def run_distillation(cfg: dict, out_dir: str | Path) -> dict:
     )
     (out_dir / "student_history.json").write_text(json.dumps(hist, indent=1))
 
-    from ..models.checkpoint import load_checkpoint
-
     best, _ = load_checkpoint(ckpt, device)
     probs = {p: predict_probs(best, _loader(data.windows[p], data.frames, cfg, t["batch"]), device)[0] for p in ("train", "val", "test")}
+    results_unc = calibrate_model(
+        best, {p: _loader(data.windows[p], data.frames, cfg, t["batch"]) for p in ("val", "test")},
+        {p: data.labels(p) for p in ("val", "test")}, device, cfg.get("uncertainty"), ckpt)
     teacher_p = {p: torch.as_tensor(t_logits[p]).softmax(-1)[:, 1].numpy() if len(t_logits[p]) else np.zeros(0) for p in t_logits}
 
     results = {"meta": run_meta(cfg) | {"teacher_run": str(teacher_run)}}
@@ -234,11 +236,22 @@ def run_distillation(cfg: dict, out_dir: str | Path) -> dict:
     results["student"].update({
         "arch": kd["student"], "params": n_params, "epochs_run": len(hist), "kd_gated_fraction": round(loss.gated_fraction, 4),
         "temperature": kd["temperature"], "alpha": kd["alpha"], "hard_neg_weight": kd.get("hard_neg_weight", 1.0),
-        "checkpoint": str(ckpt),
+        "checkpoint": str(ckpt), "uncertainty": results_unc,
     })
     save_results(out_dir, results, {"student": probs["test"], "teacher": teacher_p["test"]})
     log.info("student: %s", json.dumps(results["student"]["test"]))
     return results
+
+
+def calibrate_student_run(cfg: dict, run_dir: str | Path) -> dict:
+    """Step 4 for a student trained earlier: calibration + triage from its own split, saved into the run."""
+    run_dir = Path(run_dir)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    data = prepare(cfg, None, split_file=run_dir / "split.json")
+    model, _ = load_checkpoint(run_dir / "student_best.pt", device)
+    b = cfg["distill"]["train"]["batch"]
+    return calibrate_model(model, {p: _loader(data.windows[p], data.frames, cfg, b) for p in ("val", "test")},
+                           {p: data.labels(p) for p in ("val", "test")}, device, cfg.get("uncertainty"), run_dir / "student_best.pt")
 
 
 def _check_teacher_privacy(teacher_run: Path, privacy: str) -> None:

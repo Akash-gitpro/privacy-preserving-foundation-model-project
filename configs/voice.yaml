@@ -1,0 +1,26 @@
+# Step 4: voice check after an uncertain fall alarm (scripts/demo_live.py --voice mic|keys|off)
+#   mic  : speaker + laptop microphone + Whisper-tiny   (pip install -r requirements-voice.txt)
+#   keys : no audio needed; press o (okay) / h (help) in the video window while it listens
+mode: keys
+listen_s: 6.0                 # how long to listen after each question
+mic_device: null              # null = default microphone (python -m sounddevice lists devices)
+min_rms: 0.01                 # quieter than this = silence (raise it in a noisy ward)
+tts:
+  backend: pyttsx3            # pyttsx3 (offline Windows voices) | print (text only)
+  rate: 150                   # words per minute: slow and clear for elderly listeners
+  volume: 1.0
+  voice: null                 # part of a voice name, e.g. "Zira" or "Heera" (Hindi, if installed)
+asr:
+  model: tiny                 # Whisper size: tiny (~75 MB) | base | small
+  language: en                # en | hi  (set it: auto-detection is unreliable on 2-word answers)
+  device: cpu                 # keep the GPU for the camera models
+  compute_type: int8
+verify:
+  ask_delay_s: 1.5            # wait after the alarm before speaking
+  max_asks: 2                 # questions before giving up on an answer
+  confirm_s: 20.0             # after "okay": time allowed to get up before alerting anyway
+  upright_s: 3.0              # camera must show the person up (and fall score low) this long
+  prompt: "Are you okay? Say okay, or say help."
+  reprompt: "I could not hear you. Are you okay? Say okay, or say help."
+  # Hindi example (needs a Hindi Windows voice and asr.language: hi):
+  # prompt: "क्या आप ठीक हैं? ठीक है बोलिए, या मदद बोलिए।"

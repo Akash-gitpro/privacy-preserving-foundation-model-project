@@ -49,3 +49,9 @@ baseline:
 detect:
   threshold: 0.5
   min_consecutive: 2        # alarm only if >= 2 consecutive clips say fall
+
+uncertainty:                # step 4, fitted on validation clips after the student / pose model is trained
+  mc_samples: 10            # MC-dropout passes (run as one batch)
+  target_recall: 0.97       # t_low: catch >= 97% of fall clips (missed falls are the worst error)
+  target_precision: 0.95    # t_high: alert without asking only when >= 95% of such clips are falls
+  u_max: 0.15               # ... and the MC-dropout spread of the fall probability is at most this

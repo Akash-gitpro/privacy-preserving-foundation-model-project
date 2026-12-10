@@ -14,7 +14,11 @@
     python scripts/demo_live.py --source 0 --fall-model runs/urfall_student/student_best.pt
     python scripts/demo_live.py --source 0 --privacy skeleton --fall-model runs/urfall_pose/pose_best.pt
 
-Keys in the window: q quit | p cycle privacy mode | z toggle zones
+    # step 4: uncertain alarms are checked by voice first ("Are you okay?")
+    python scripts/demo_live.py --source 0 --fall-model runs/urfall_student/student_best.pt --voice keys
+    python scripts/demo_live.py --source 0 --fall-model runs/urfall_student/student_best.pt --voice mic
+
+Keys in the window: q quit | p cycle privacy mode | z toggle zones | o / h answer "okay" / "help" (--voice keys)
 Everything shown or saved is privacy-filtered; raw frames are never written,
 and the fall model only receives privacy-filtered frames or keypoints.
 """
@@ -31,6 +35,7 @@ import cv2
 import yaml
 
 from falldet.detect.live import SCENE, LiveFallDetector
+from falldet.detect.verify import CANCELLED, FallVerifier, camera_ok_map
 from falldet.vision import PRIVACY_MODES, PoseTracker, VisionPipeline, ZoneMap, open_source
 from falldet.vision.draw import draw_alarm_banner, draw_fall_scores
 
@@ -50,6 +55,10 @@ def main() -> None:
     ap.add_argument("--fall-model", type=Path, help="student_best.pt or pose_best.pt (scripts/train_student.py / train_pose.py)")
     ap.add_argument("--fall-input", choices=["scene", "crop"], help="video student input (default: what it was trained on)")
     ap.add_argument("--threshold", type=float, help="fall probability threshold (default: from the checkpoint)")
+    ap.add_argument("--mc-samples", type=int, help="MC-dropout passes (default: from the checkpoint; 1 = off)")
+    ap.add_argument("--voice", choices=["off", "keys", "mic"], help="voice check after uncertain alarms (default: configs/voice.yaml)")
+    ap.add_argument("--voice-config", default="configs/voice.yaml")
+    ap.add_argument("--events", type=Path, default=Path("runs/events.jsonl"), help="alert / cancel decisions are appended here")
     args = ap.parse_args()
 
     cfg = yaml.safe_load(open(args.config)) if Path(args.config).exists() else {}
@@ -66,8 +75,20 @@ def main() -> None:
     pipe = VisionPipeline(tracker, privacy, zone_map, cfg.get("clip_len", 32), cfg.get("crop_size", 224), cfg.get("fail_safe", True))
     fall = None
     if args.fall_model:
-        fall = LiveFallDetector.from_checkpoint(args.fall_model, pose_cfg.get("device"), input_mode=args.fall_input, threshold=args.threshold)
-        print(f"fall model: {fall.kind} ({args.fall_model.name}) input={fall.input} threshold={fall.threshold}")
+        fall = LiveFallDetector.from_checkpoint(args.fall_model, pose_cfg.get("device"), input_mode=args.fall_input,
+                                                threshold=args.threshold, mc_samples=args.mc_samples)
+        print(f"fall model: {fall.kind} ({args.fall_model.name}) input={fall.input} calibrated={fall.calibrated} "
+              f"MC passes={fall.mc_samples} triage={fall.policy.to_dict()}")
+    verifier, voice, events_f, banner = None, None, None, None
+    if fall:
+        from falldet.voice import KeyboardVoice, build_voice
+
+        vcfg = yaml.safe_load(open(args.voice_config)) if Path(args.voice_config).exists() else {}
+        voice = build_voice(args.voice or vcfg.get("mode", "keys"), vcfg)
+        verifier = FallVerifier(voice, vcfg.get("verify"))
+        args.events.parent.mkdir(parents=True, exist_ok=True)
+        events_f = open(args.events, "a")
+        print(f"voice check: {args.voice or vcfg.get('mode', 'keys')} | decisions -> {args.events}")
     writer, log_f, show_zones = None, (open(args.log, "w") if args.log else None), True
     n, t_last, fps = 0, time.time(), 0.0
     with open_source(source) as cam:
@@ -79,12 +100,32 @@ def main() -> None:
             t_last = now
             vis = res.annotated(pipe.privacy, fps, zone_map if show_zones else None)
             # video files: use the file's own clock so the model sees the right time span
-            fo = fall.update(res, now if cam.live else n / (cam.fps or 30)) if fall else None
+            t = now if cam.live else n / (cam.fps or 30)
+            fo = fall.update(res, t) if fall else None
             if fo:
-                draw_fall_scores(vis, res.persons, fo.scores, fo.alarms)
+                draw_fall_scores(vis, res.persons, fo.scores, fo.alarms, fo.uncertainty)
                 for key in fo.new_alarms:
-                    print(f"[{time.strftime('%H:%M:%S')}] FALL ALARM " + ("(scene)" if key == SCENE else f"track {key} zone={res.zones.get(key, 'none')}"))
-                if fo.alarms:
+                    zone = res.zones.get(key, "none")
+                    print(f"[{time.strftime('%H:%M:%S')}] FALL ALARM ({fo.triage[key]}) "
+                          + ("(scene)" if key == SCENE else f"track {key} zone={zone}"))
+                    verifier.open(key, t, fo.scores[key], fo.uncertainty.get(key, 0.0), fo.triage[key], zone)
+                confident = {k for k, p in fo.scores.items() if fall.policy.decide(p, fo.uncertainty.get(k, 0.0)) == "confident"}
+                for ev in verifier.step(t, camera_ok_map(verifier.open_keys, fo.scores, res.persons, fall.threshold), confident):
+                    who = "scene" if ev.key == SCENE else f"ID {ev.key}"
+                    print(f"[{time.strftime('%H:%M:%S')}] {ev.kind.upper()} {who} [{ev.priority or '-'}]: {ev.reason}")
+                    events_f.write(json.dumps(ev.to_dict() | {"time": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
+                    events_f.flush()
+                    text = f"{ev.kind.upper()} {who}: {ev.reason}"
+                    banner = (text, "green" if ev.kind == CANCELLED else "red", t + 8.0)
+                if verifier.open_keys:
+                    ids = ", ".join("scene" if k == SCENE else f"ID {k}" for k in sorted(verifier.open_keys))
+                    if verifier.alerted_open_keys:
+                        draw_alarm_banner(vis, f"FALL ALERT SENT ({ids}) - asking: are you okay?")
+                    else:
+                        draw_alarm_banner(vis, f"POSSIBLE FALL ({ids}) - asking: are you okay?", "amber")
+                elif banner and t < banner[2]:
+                    draw_alarm_banner(vis, banner[0], banner[1])
+                elif fo.alarms:
                     who = "" if SCENE in fo.alarms else " - ID " + ", ".join(map(str, sorted(fo.alarms)))
                     draw_alarm_banner(vis, "FALL DETECTED" + who)
             if args.save:
@@ -99,6 +140,7 @@ def main() -> None:
                                 "box": [round(float(v), 1) for v in p.box], "conf": round(p.conf, 3)} for p in res.persons],
                     **({"fall_scores": {str(k): round(v, 3) for k, v in fo.scores.items()}, "alarms": sorted(fo.alarms)} if fo else {}),
                 }) + "\n")
+            key = None
             if not args.no_show:
                 cv2.imshow("falldet - vision front end", vis)
                 key = cv2.waitKey(1) & 0xFF
@@ -108,6 +150,8 @@ def main() -> None:
                     pipe.privacy = PRIVACY_MODES[(PRIVACY_MODES.index(pipe.privacy) + 1) % len(PRIVACY_MODES)]
                 if key == ord("z"):
                     show_zones = not show_zones
+            if fall and isinstance(voice, KeyboardVoice):
+                voice.tick(t, key)
             n += 1
             if args.max_frames and n >= args.max_frames:
                 break
@@ -116,6 +160,8 @@ def main() -> None:
         print("saved", args.save)
     if log_f:
         log_f.close()
+    if events_f:
+        events_f.close()
     cv2.destroyAllWindows() if not args.no_show else None
     print(f"processed {n} frames")
 

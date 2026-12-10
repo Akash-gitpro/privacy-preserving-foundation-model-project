@@ -43,3 +43,10 @@ def load_checkpoint(path: str | Path, device: str = "cpu") -> tuple[nn.Module, d
     model = build_model(ck["kind"], ck["arch"], ck["meta"])
     model.load_state_dict(ck["state_dict"])
     return model.to(device).eval(), {k: ck[k] for k in ("kind", "arch", "meta")}
+
+
+def update_checkpoint_meta(path: str | Path, **meta: Any) -> None:
+    """Add or replace keys in a saved checkpoint's ``meta`` (e.g. the calibration fitted after training)."""
+    ck = torch.load(path, map_location="cpu", weights_only=False)
+    ck["meta"].update(meta)
+    torch.save(ck, path)

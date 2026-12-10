@@ -1,0 +1,4 @@
+# Step 4 voice check with a real microphone (scripts/demo_live.py --voice mic)
+pyttsx3>=2.90             # offline text-to-speech (Windows SAPI5 voices)
+sounddevice>=0.4.6        # microphone recording (bundles PortAudio on Windows)
+faster-whisper>=1.0       # Whisper tiny on the CPU, int8

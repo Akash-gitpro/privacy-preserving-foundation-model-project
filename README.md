@@ -26,7 +26,9 @@ src/falldet/
   eval/             clip metrics, false alarms per hour, hard negatives, benchmark, comparison table
   detect/           probabilities -> fall events; live fall detector for the demo
   vision/           sources (webcam/IP Webcam/RTSP/file), YOLO-pose tracking, privacy, zones, crops, pipeline
-  voice/ severity/ risk/ alerts/ dashboard/    later build steps (see docs/roadmap.md)
+  uncertainty/      temperature scaling, MC dropout, triage thresholds (step 4)
+  voice/            "Are you okay?": text-to-speech, mic, Whisper-tiny, answer meaning (step 4)
+  severity/ risk/ alerts/ dashboard/    later build steps (see docs/roadmap.md)
 tests/              pytest suite (runs on CPU, no dataset needed)
 ```
 
@@ -110,6 +112,21 @@ python scripts/demo_live.py --source 0 --fall-model runs/urfall_student/student_
 
 Details, privacy variants and what each number means: [docs/edge_models.md](docs/edge_models.md).
 
+## 5. Uncertainty and the "Are you okay?" voice check
+
+Training now also fits a temperature, MC-dropout uncertainty and two thresholds. A **sure**
+fall alerts at once; an **unsure** one asks "Are you okay?" first: help or silence alerts,
+"okay" cancels only if the camera sees the person back up.
+
+```bash
+python scripts/demo_live.py --source 0 --fall-model runs/hardneg_student/student_best.pt --voice keys   # o / h keys
+pip install -r requirements-voice.txt
+python scripts/demo_live.py --source 0 --fall-model runs/hardneg_student/student_best.pt --voice mic    # real mic
+python scripts/calibrate.py runs/urfall_student          # runs trained before this step
+```
+
+Decisions go to `runs/events.jsonl`. Details: [docs/uncertainty_voice.md](docs/uncertainty_voice.md).
+
 ## Status
 
-Steps 1-3 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
+Steps 1-4 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
