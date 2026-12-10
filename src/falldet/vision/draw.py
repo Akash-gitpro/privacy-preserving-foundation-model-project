@@ -63,6 +63,24 @@ def draw_fall_scores(frame: np.ndarray, persons: list[Person], scores: dict[int,
     return frame
 
 
+SEVERITY_COLORS = {"green": (0, 170, 0), "amber": (0, 150, 255), "red": (0, 0, 255)}
+
+
+def draw_severity(frame: np.ndarray, persons: list[Person], results: dict) -> np.ndarray:
+    """``SEV 72 RED`` tag above each fallen person being followed (``results``: track id -> SeverityResult)."""
+    for p in persons:
+        r = results.get(p.track_id)
+        if r is None:
+            continue
+        x1, y1 = int(p.box[0]), int(p.box[1])
+        label = f"SEV {r.score} {r.band.upper()}"
+        (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
+        y = max(th + 34, y1 - 30)
+        cv2.rectangle(frame, (x1, y - th - 6), (x1 + tw + 8, y + 4), SEVERITY_COLORS[r.band], -1)
+        cv2.putText(frame, label, (x1 + 4, y), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
+    return frame
+
+
 BANNER_COLORS = {"red": (0, 0, 255), "amber": (0, 150, 255), "green": (0, 150, 0)}
 
 

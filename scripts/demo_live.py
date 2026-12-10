@@ -18,6 +18,8 @@
     python scripts/demo_live.py --source 0 --fall-model runs/urfall_student/student_best.pt --voice keys
     python scripts/demo_live.py --source 0 --fall-model runs/urfall_student/student_best.pt --voice mic
 
+    # step 5: every alarm gets a severity score 0-100 (on by default; --no-severity to turn off)
+
 Keys in the window: q quit | p cycle privacy mode | z toggle zones | o / h answer "okay" / "help" (--voice keys)
 Everything shown or saved is privacy-filtered; raw frames are never written,
 and the fall model only receives privacy-filtered frames or keypoints.
@@ -36,8 +38,21 @@ import yaml
 
 from falldet.detect.live import SCENE, LiveFallDetector
 from falldet.detect.verify import CANCELLED, FallVerifier, camera_ok_map
+from falldet.severity import RED, SeverityModel, SeverityMonitor, change_event
 from falldet.vision import PRIVACY_MODES, PoseTracker, VisionPipeline, ZoneMap, open_source
-from falldet.vision.draw import draw_alarm_banner, draw_fall_scores
+from falldet.vision.draw import draw_alarm_banner, draw_fall_scores, draw_severity
+
+
+def load_severity(path: str) -> SeverityMonitor | None:
+    cfg = yaml.safe_load(open(path)) if Path(path).exists() else {}
+    model_path = Path(cfg.get("model", "configs/severity_model.json"))
+    if not model_path.exists():
+        print(f"severity: {model_path} not found (python scripts/train_severity.py), severity off")
+        return None
+    model = SeverityModel.load(model_path)
+    model.bands |= cfg.get("bands", {})
+    model.zone_risk |= cfg.get("zone_risk", {})
+    return SeverityMonitor(model, cfg.get("monitor"))
 
 
 def main() -> None:
@@ -58,6 +73,8 @@ def main() -> None:
     ap.add_argument("--mc-samples", type=int, help="MC-dropout passes (default: from the checkpoint; 1 = off)")
     ap.add_argument("--voice", choices=["off", "keys", "mic"], help="voice check after uncertain alarms (default: configs/voice.yaml)")
     ap.add_argument("--voice-config", default="configs/voice.yaml")
+    ap.add_argument("--severity-config", default="configs/severity.yaml")
+    ap.add_argument("--no-severity", action="store_true", help="do not score fall severity (step 5)")
     ap.add_argument("--events", type=Path, default=Path("runs/events.jsonl"), help="alert / cancel decisions are appended here")
     args = ap.parse_args()
 
@@ -79,7 +96,7 @@ def main() -> None:
                                                 threshold=args.threshold, mc_samples=args.mc_samples)
         print(f"fall model: {fall.kind} ({args.fall_model.name}) input={fall.input} calibrated={fall.calibrated} "
               f"MC passes={fall.mc_samples} triage={fall.policy.to_dict()}")
-    verifier, voice, events_f, banner = None, None, None, None
+    verifier, voice, events_f, banner, severity = None, None, None, None, None
     if fall:
         from falldet.voice import KeyboardVoice, build_voice
 
@@ -89,6 +106,16 @@ def main() -> None:
         args.events.parent.mkdir(parents=True, exist_ok=True)
         events_f = open(args.events, "a")
         print(f"voice check: {args.voice or vcfg.get('mode', 'keys')} | decisions -> {args.events}")
+        severity = None if args.no_severity else load_severity(args.severity_config)
+
+    def write_event(d: dict) -> None:
+        who = "scene" if d["key"] == SCENE else f"ID {d['key']}"
+        sev = f" | severity {d['severity']} {d['band'].upper()}: {d['severity_reason']}" \
+            if "severity" in d and not d["reason"].startswith("severity") else ""
+        print(f"[{time.strftime('%H:%M:%S')}] {d['kind'].upper()} {who} [{d.get('priority') or '-'}]: {d['reason']}{sev}")
+        events_f.write(json.dumps(d | {"time": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
+        events_f.flush()
+
     writer, log_f, show_zones = None, (open(args.log, "w") if args.log else None), True
     n, t_last, fps = 0, time.time(), 0.0
     with open_source(source) as cam:
@@ -104,19 +131,41 @@ def main() -> None:
             fo = fall.update(res, t) if fall else None
             if fo:
                 draw_fall_scores(vis, res.persons, fo.scores, fo.alarms, fo.uncertainty)
+                if severity:
+                    severity.observe(t, res.persons)
                 for key in fo.new_alarms:
                     zone = res.zones.get(key, "none")
                     print(f"[{time.strftime('%H:%M:%S')}] FALL ALARM ({fo.triage[key]}) "
                           + ("(scene)" if key == SCENE else f"track {key} zone={zone}"))
-                    verifier.open(key, t, fo.scores[key], fo.uncertainty.get(key, 0.0), fo.triage[key], zone)
+                    if verifier.open(key, t, fo.scores[key], fo.uncertainty.get(key, 0.0), fo.triage[key], zone) and severity:
+                        severity.start(key, t, zone)
                 confident = {k for k, p in fo.scores.items() if fall.policy.decide(p, fo.uncertainty.get(k, 0.0)) == "confident"}
-                for ev in verifier.step(t, camera_ok_map(verifier.open_keys, fo.scores, res.persons, fall.threshold), confident):
+                events = verifier.step(t, camera_ok_map(verifier.open_keys, fo.scores, res.persons, fall.threshold), confident)
+                changes = []
+                if severity:
+                    for k, intent in verifier.latest_answers().items():
+                        severity.set_voice(k, intent)
+                    changes = severity.step(t)
+                for ev in events:
+                    sev = severity.result(ev.key) if severity else None
+                    write_event(ev.to_dict() | (sev.to_dict() if sev else {}))
+                    if ev.kind == CANCELLED and severity:
+                        severity.close(ev.key)
                     who = "scene" if ev.key == SCENE else f"ID {ev.key}"
-                    print(f"[{time.strftime('%H:%M:%S')}] {ev.kind.upper()} {who} [{ev.priority or '-'}]: {ev.reason}")
-                    events_f.write(json.dumps(ev.to_dict() | {"time": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
-                    events_f.flush()
-                    text = f"{ev.kind.upper()} {who}: {ev.reason}"
-                    banner = (text, "green" if ev.kind == CANCELLED else "red", t + 8.0)
+                    banner = (f"{ev.kind.upper()} {who}: {ev.reason}", "green" if ev.kind == CANCELLED else "red", t + 8.0)
+                checking = verifier.open_keys - verifier.alerted_open_keys  # staff not alerted yet
+                for ch in changes:
+                    if ch.previous_band is None:  # first score of a case: attached to its alarm
+                        continue
+                    if ch.key in checking:  # a red score alerts at once; amber waits for the voice check
+                        if ch.result.band == RED:
+                            ev = verifier.escalate(ch.key, t, f"severity turned RED: {ch.result.reason}")
+                            write_event(ev.to_dict() | ch.result.to_dict())
+                            banner = (f"ALERT: severity RED - {ch.result.reason}", "red", t + 8.0)
+                        continue
+                    write_event(change_event(ch, t, verifier.case_id(ch.key)))
+                if severity:
+                    draw_severity(vis, res.persons, severity.by_track())
                 if verifier.open_keys:
                     ids = ", ".join("scene" if k == SCENE else f"ID {k}" for k in sorted(verifier.open_keys))
                     if verifier.alerted_open_keys:

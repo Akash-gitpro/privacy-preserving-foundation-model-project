@@ -28,7 +28,8 @@ src/falldet/
   vision/           sources (webcam/IP Webcam/RTSP/file), YOLO-pose tracking, privacy, zones, crops, pipeline
   uncertainty/      temperature scaling, MC dropout, triage thresholds (step 4)
   voice/            "Are you okay?": text-to-speech, mic, Whisper-tiny, answer meaning (step 4)
-  severity/ risk/ alerts/ dashboard/    later build steps (see docs/roadmap.md)
+  severity/         fall severity 0-100: features, monotone model, expert + nurse labels, live monitor (step 5)
+  risk/ alerts/ dashboard/    later build steps (see docs/roadmap.md)
 tests/              pytest suite (runs on CPU, no dataset needed)
 ```
 
@@ -127,6 +128,19 @@ python scripts/calibrate.py runs/urfall_student          # runs trained before t
 
 Decisions go to `runs/events.jsonl`. Details: [docs/uncertainty_voice.md](docs/uncertainty_voice.md).
 
+## 6. Severity score 0-100
+
+Every alarm gets a score, a band (green / amber / red) and a one-line reason, from drop speed,
+head speed, posture, stillness, time on the floor, failed get-ups, zone and the voice answer.
+The score keeps rising while the person stays down; a red score alerts at once.
+
+```bash
+python scripts/train_severity.py                 # refit configs/severity_model.json (about 1 s on the CPU)
+python scripts/demo_live.py --source 0 --fall-model runs/hardneg_student/student_best.pt --voice keys
+```
+
+Details, label source and limits: [docs/severity.md](docs/severity.md).
+
 ## Status
 
-Steps 1-4 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
+Steps 1-5 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).

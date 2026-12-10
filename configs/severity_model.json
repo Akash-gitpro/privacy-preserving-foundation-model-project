@@ -1,0 +1,49 @@
+{
+  "features": [
+    "drop_speed",
+    "drop_height",
+    "head_speed",
+    "lying",
+    "stillness",
+    "time_down",
+    "failed_getup",
+    "zone_risk",
+    "voice_distress",
+    "voice_silence",
+    "still_lying",
+    "unresponsive"
+  ],
+  "weights": {
+    "drop_speed": 0.3029,
+    "drop_height": 0.22189,
+    "head_speed": 0.6375,
+    "lying": 0.8102,
+    "stillness": 0.0,
+    "time_down": 1.03935,
+    "failed_getup": 0.4587,
+    "zone_risk": 0.31407,
+    "voice_distress": 0.88668,
+    "voice_silence": 0.57042,
+    "still_lying": 0.25863,
+    "unresponsive": 0.52822
+  },
+  "bias": -2.16122,
+  "bands": {
+    "amber": 40,
+    "red": 70
+  },
+  "zone_risk": {
+    "bathroom": 1.0,
+    "floor": 0.6,
+    "door": 0.6,
+    "none": 0.5,
+    "other": 0.5,
+    "chair": 0.3,
+    "bed": 0.1
+  },
+  "meta": {
+    "trained_on": "parametric",
+    "n": 20000,
+    "feedback": 0
+  }
+}
