@@ -1,0 +1,19 @@
+# Step 5: fall severity 0-100 (scripts/demo_live.py, scripts/train_severity.py)
+model: configs/severity_model.json   # made by: python scripts/train_severity.py
+bands:                               # score >= red -> RED, >= amber -> AMBER, else GREEN
+  amber: 40
+  red: 70
+zone_risk:                           # 0..1, how dangerous a fall in this zone is (hard floor, wet bathroom...)
+  bathroom: 1.0
+  floor: 0.6
+  door: 0.6
+  none: 0.5
+  other: 0.5
+  chair: 0.3
+  bed: 0.1
+monitor:
+  pre_s: 3.0                         # seconds before the alarm that contain the fall
+  window_s: 5.0                      # lying / motion measured over the last 5 s
+  recover_s: 5.0                     # upright 5 s = back up; shorter = failed attempt to get up
+  relink_bh: 0.8                     # re-attach a new track id within 0.8 body heights of the fallen person
+  history_s: 6.0

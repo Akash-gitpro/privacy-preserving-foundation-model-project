@@ -105,6 +105,10 @@ class FallVerifier:
         """Open cases whose staff alert has already gone out (voice check still running)."""
         return {c.key for c in self.cases.values() if c.state != "closed" and c.alerted}
 
+    def latest_answers(self) -> dict[int, str]:
+        """``key -> intent`` of the latest voice answer per person (newest case wins; closed cases included)."""
+        return {c.key: c.answers[-1].split(":")[0] for c in sorted(self.cases.values(), key=lambda c: c.id) if c.answers}
+
     def _emit(self, c: _Case, kind: str, t: float, reason: str, priority: str | None = None) -> None:
         if kind == ALERT:
             if c.alerted:
@@ -131,6 +135,20 @@ class FallVerifier:
                 self._emit(c, ALERT, t, "possible fall (no voice check available)", MEDIUM)
             c.state = "closed"
         return c.id
+
+    def escalate(self, key: int, t: float, reason: str, priority: str = HIGH) -> VerifierEvent | None:
+        """Alert now for this person's open case if it has not been alerted yet (e.g. severity turned red
+        while the voice check was still running). The check itself carries on."""
+        for c in self.cases.values():
+            if c.key == key and c.state != "closed" and not c.alerted:
+                self._emit(c, ALERT, t, reason, priority)
+                return self._events.pop()
+        return None
+
+    def case_id(self, key: int) -> int | None:
+        """Id of this person's newest case."""
+        ids = [c.id for c in self.cases.values() if c.key == key]
+        return max(ids) if ids else None
 
     def step(self, t: float, camera_ok: dict[int, bool], confident_now: set[int] | None = None) -> list[VerifierEvent]:
         """Advance every open case to time ``t``.
