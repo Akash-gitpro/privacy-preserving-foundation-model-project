@@ -24,6 +24,10 @@
     python scripts/demo_live.py --source ipwebcam:192.168.1.5 --zones configs/zones/room1.json
     python scripts/risk_report.py
 
+    # step 7: alerts (Telegram / WhatsApp / e-mail / alarm) with the "I'm going" ladder in the same window
+    #         (or run scripts/alert_service.py in a second terminal); dry run until .env + contacts are set
+    python scripts/demo_live.py --source 0 --fall-model runs/urfall_student/student_best.pt --alerts
+
 Keys in the window: q quit | p cycle privacy mode | z toggle zones | o / h answer "okay" / "help" (--voice keys)
 Everything shown or saved is privacy-filtered; raw frames are never written,
 and the fall model only receives privacy-filtered frames or keypoints.
@@ -33,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -84,6 +89,11 @@ def main() -> None:
     ap.add_argument("--no-risk", action="store_true", help="no pre-fall / bed-exit / fall-risk measurements (step 6)")
     ap.add_argument("--camera", help="name for this camera's fall-risk file runs/risk/<camera>.jsonl (default: from the zones file)")
     ap.add_argument("--events", type=Path, default=Path("runs/events.jsonl"), help="alert / cancel decisions are appended here")
+    ap.add_argument("--snapshots", type=Path, default=Path("runs/snapshots"),
+                    help="privacy-filtered picture of each alert / warning (sent with the alert)")
+    ap.add_argument("--alerts", action="store_true", help="also run the step 7 alert service in this window")
+    ap.add_argument("--alerts-config", default="configs/alerts.yaml")
+    ap.add_argument("--alerts-dry-run", action="store_true", help="print alert messages instead of sending")
     args = ap.parse_args()
 
     cfg = yaml.safe_load(open(args.config)) if Path(args.config).exists() else {}
@@ -123,6 +133,28 @@ def main() -> None:
     if fall or risk:
         args.events.parent.mkdir(parents=True, exist_ok=True)
         events_f = open(args.events, "a")
+    camera = args.camera or (zone_map.camera if zone_map else "camera")
+    run_id = time.strftime("%Y%m%d-%H%M%S")  # case ids restart every run: (camera, run, case_id) is unique
+    current = {"vis": None, "n": 0}
+
+    alert_service, alert_web = None, None
+    if args.alerts:
+        from falldet.alerts.app import create_service
+
+        alert_service, alert_web = create_service(args.alerts_config, events=args.events, dry_run=args.alerts_dry_run)
+        if alert_web:
+            alert_web.start()
+        threading.Thread(target=alert_service.run, name="alert-service", daemon=True).start()
+
+    def snapshot(d: dict) -> str | None:
+        """Save what is on screen (already privacy-filtered) for the staff message; raw frames are never saved."""
+        if current["vis"] is None or d["kind"] not in ("alert", "warning"):
+            return None
+        args.snapshots.mkdir(parents=True, exist_ok=True)
+        current["n"] += 1
+        path = args.snapshots / f"{camera}_{run_id}_{current['n']:03d}.jpg"
+        cv2.imwrite(str(path), current["vis"], [cv2.IMWRITE_JPEG_QUALITY, 80])
+        return path.as_posix()
 
     def write_event(d: dict) -> None:
         if risk and d["kind"] == "alert":
@@ -131,7 +163,11 @@ def main() -> None:
         sev = f" | severity {d['severity']} {d['band'].upper()}: {d['severity_reason']}" \
             if "severity" in d and not d["reason"].startswith("severity") else ""
         print(f"[{time.strftime('%H:%M:%S')}] {d['kind'].upper()} {who} [{d.get('priority') or '-'}]: {d['reason']}{sev}")
-        events_f.write(json.dumps(d | {"time": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
+        d = d | {"camera": camera, "run": run_id, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+        image = snapshot(d)
+        if image:
+            d["image"] = image
+        events_f.write(json.dumps(d) + "\n")
         events_f.flush()
 
     risk_banner = None
@@ -145,6 +181,7 @@ def main() -> None:
             fps = 0.9 * fps + 0.1 * (1.0 / max(1e-6, now - t_last)) if n else 0.0
             t_last = now
             vis = res.annotated(pipe.privacy, fps, zone_map if show_zones else None)
+            current["vis"] = vis
             # video files: use the file's own clock so the model sees the right time span
             t = now if cam.live else n / (cam.fps or 30)
             fo = fall.update(res, t) if fall else None
@@ -238,6 +275,11 @@ def main() -> None:
         log_f.close()
     if events_f:
         events_f.close()
+    if alert_service:
+        time.sleep(1.0)  # let the service pick up the last events
+        alert_service.stop()
+        if alert_web:
+            alert_web.stop()
     if risk:
         r = risk.score()
         print(f"fall risk ({risk.store.path.stem}): {r['score'] if r['score'] is not None else '-'} {r['band'] or ''} "

@@ -30,7 +30,8 @@ src/falldet/
   voice/            "Are you okay?": text-to-speech, mic, Whisper-tiny, answer meaning (step 4)
   severity/         fall severity 0-100: features, monotone model, expert + nurse labels, live monitor (step 5)
   risk/             unsteady warning, bed-exit alert, passive gait / chair-rise, fall-risk score (step 6)
-  alerts/ dashboard/          later build steps (see docs/roadmap.md)
+  alerts/           Telegram / WhatsApp / e-mail / alarm with the "I'm going" escalation ladder (step 7)
+  dashboard/        later build step (see docs/roadmap.md)
 tests/              pytest suite (runs on CPU, no dataset needed)
 ```
 
@@ -155,6 +156,21 @@ python scripts/risk_report.py                    # score, reason and daily trend
 
 Details and limits: [docs/fall_prevention.md](docs/fall_prevention.md).
 
+## 8. Alerts with an "I'm going" escalation ladder
+
+Every alert (fall, bed exit) goes to the ward nurses on Telegram, WhatsApp and e-mail with the
+room, time, severity and a privacy-filtered snapshot, and the nurse-station laptop beeps. It
+repeats every minute and climbs the ladder (charge nurse, then doctor / family) until one person
+taps "I'm going"; "Can't, pass on" hands it on at once, "False alarm" and the severity rating
+are saved for learning. With no accounts set up everything runs as a printed dry run.
+
+```bash
+python scripts/alert_service.py --dry-run --test fall      # try it with no accounts
+python scripts/demo_live.py --source 0 --fall-model runs/hardneg_student/student_best.pt --alerts
+```
+
+Telegram bot token, Gmail app password, WhatsApp and Windows steps: [docs/alerts.md](docs/alerts.md).
+
 ## Status
 
-Steps 1-6 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
+Steps 1-7 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).

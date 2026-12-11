@@ -3,6 +3,7 @@ numpy>=1.24
 opencv-python>=4.8          # use opencv-python-headless on servers/Colab without a display
 pyyaml>=6.0
 tqdm>=4.66
+requests>=2.31          # Telegram / WhatsApp alerts (step 7)
 # Deep learning (install the CUDA build of torch for your GPU: https://pytorch.org/get-started/locally/)
 torch>=2.1
 torchvision>=0.16

@@ -9,7 +9,7 @@
         --keypoints data/cache/keypoints/kpts_224px_30fps_yolo11n-pose --fps 30
 
     # 3. fine-tune on nurses' ratings of past alerts (events with a "nurse_severity" field)
-    python scripts/train_severity.py --init configs/severity_model.json --feedback runs/events.jsonl
+    python scripts/train_severity.py --init configs/severity_model.json --feedback runs/alerts/feedback.jsonl
 
 Writes the model (--out) and a report (--report): agreement with the expert targets on
 held-out situations and, with --feedback, cross-validated agreement with the nurses.
@@ -39,7 +39,7 @@ def main() -> None:
     ap.add_argument("--index", nargs="*", default=[], help="dataset indexes (data/index/*.jsonl) for real fall kinematics")
     ap.add_argument("--keypoints", type=Path, help="keypoint cache folder holding <dataset>/<video_id>.npy")
     ap.add_argument("--fps", type=float, default=30.0, help="fps of the keypoint cache")
-    ap.add_argument("--feedback", type=Path, help="events.jsonl with nurse_severity ratings")
+    ap.add_argument("--feedback", type=Path, help="runs/alerts/feedback.jsonl (step 7 ratings) or any events file with nurse_severity")
     ap.add_argument("--feedback-weight", type=float, default=20.0, help="weight of one rated event vs one sampled situation")
     ap.add_argument("--red-weight", type=float, default=3.0,
                     help="extra weight on red situations: calling a red case amber is the costly mistake")

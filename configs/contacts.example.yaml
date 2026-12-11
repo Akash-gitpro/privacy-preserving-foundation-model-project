@@ -1,0 +1,33 @@
+# Copy to configs/contacts.yaml (git-ignored) and fill in real people. Keys are used in configs/alerts.yaml.
+#   telegram : chat id (send /start to your bot, then: python scripts/alert_service.py --telegram-ids)
+#   whatsapp : phone with country code; callmebot_key only for the free CallMeBot backend
+#   image    : false = never send them the snapshot (e.g. family outside the hospital)
+# ${NAME} is read from the environment / .env, so keys need not be written here.
+contacts:
+  nurse_asha:
+    name: Asha
+    role: ward nurse
+    telegram: ""
+    whatsapp: ""
+    callmebot_key: ""
+    email: ""
+  nurse_ravi:
+    name: Ravi
+    role: ward nurse
+    telegram: ""
+    email: ""
+  charge_nurse:
+    name: Meena
+    role: charge nurse
+    telegram: ""
+    email: ""
+  doctor:
+    name: Dr Rao
+    role: doctor on call
+    email: ""
+  family:
+    name: Family
+    role: son
+    whatsapp: ""
+    callmebot_key: ""
+    image: false

@@ -248,3 +248,6 @@ __marimo__/
 # local per-camera zone files are site-specific
 configs/zones/*.json
 !configs/zones/example_zones.json
+
+# real contact list (names, phone numbers, chat ids) stays local
+configs/contacts.yaml

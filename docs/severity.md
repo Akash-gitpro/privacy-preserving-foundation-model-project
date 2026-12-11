@@ -59,8 +59,8 @@ trained by **weak supervision** (`severity/teacher.py`):
 3. **Distillation.** The monotone model is fitted to the rules on 20 000 situations, with red
    situations weighted 3×, because showing a red case as amber is the costly mistake.
 4. **Nurse feedback.** Every alert in `runs/events.jsonl` stores its raw features. When a
-   nurse rates an event (`"nurse_severity": "green" | "amber" | "red"` or 0-100; the step 8
-   dashboard will add the button), `--feedback` fine-tunes the model on those ratings at 20×
+   nurse rates an event (`"nurse_severity": "green" | "amber" | "red"` or 0-100; the step 7
+   "Resolved" message asks for it and saves it to `runs/alerts/feedback.jsonl`), `--feedback` fine-tunes the model on those ratings at 20×
    weight and reports 5-fold cross-validated agreement with the nurses.
 
 Held-out agreement with the expert rules (shipped model, parametric fall kinematics):
@@ -96,7 +96,7 @@ that row in the report instead.
 .venv\Scripts\activate
 python scripts\train_severity.py
 python scripts\train_severity.py --index data\index\urfall.jsonl data\index\le2i.jsonl --keypoints data\cache\keypoints\kpts_224px_30fps_yolo11n-pose --fps 30
-python scripts\train_severity.py --init configs\severity_model.json --feedback runs\events.jsonl
+python scripts\train_severity.py --init configs\severity_model.json --feedback runs\alerts\feedback.jsonl
 python scripts\demo_live.py --source 0 --fall-model runs\hardneg_student\student_best.pt --voice keys
 pytest tests\test_severity.py
 ```
