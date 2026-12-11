@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from ..eval.report import run_meta, summarize_model
+from ..eval.report import run_meta, save_test_windows, summarize_model
 from ..models.videomae import add_lora, build_videomae, count_trainable, tiny_videomae
 from ..utils.seed import seed_everything
 from .baseline import extract_features, make_lr, select_C
@@ -37,6 +37,7 @@ def run_experiment(cfg: dict, out_dir: str | Path, models: tuple[str, ...] = ("b
     device = "cuda" if torch.cuda.is_available() else "cpu"
     log.info("device: %s", device)
     data = prepare(cfg, out_dir)
+    save_test_windows(out_dir, data, cfg)
     if not data.windows["train"] or not data.windows["test"]:
         raise RuntimeError("No train or test clips; check the dataset indexes and cache.")
 

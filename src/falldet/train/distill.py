@@ -36,7 +36,7 @@ from torch import nn
 
 from ..data.clip_dataset import ClipDataset
 from ..data.windows import Window
-from ..eval.report import run_meta, save_results, summarize_model
+from ..eval.report import run_meta, save_results, save_test_windows, summarize_model
 from ..models.checkpoint import load_checkpoint, save_checkpoint
 from ..models.student import SPECS, build_student, forward_logits
 from ..uncertainty.evaluate import calibrate_model
@@ -191,6 +191,7 @@ def run_distillation(cfg: dict, out_dir: str | Path) -> dict:
         raise FileNotFoundError(f"{split_file} missing: train the teacher first (scripts/train.py)")
     _check_teacher_privacy(teacher_run, d.get("privacy", "rgb"))
     data = prepare(cfg, out_dir, split_file=split_file)
+    save_test_windows(out_dir, data, cfg)
     if not data.windows["train"] or not data.windows["test"]:
         raise RuntimeError("No train or test clips; check the dataset indexes and cache.")
 

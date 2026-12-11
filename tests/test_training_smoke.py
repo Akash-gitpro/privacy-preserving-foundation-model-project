@@ -38,5 +38,11 @@ def test_tiny_end_to_end(tmp_path):
     assert 0.0 <= res["lora"]["test"]["f1"] <= 1.0
     assert (out / "videomae_lora_best" / "history.json").exists()
     assert json.loads((out / "results.json").read_text())["lora"]["epochs_run"] >= 1
+    # step 9: the run says which clip each test probability belongs to
+    from falldet.eval.runs import load_run
+
+    run = load_run(out)
+    assert run.windows and run.settings["threshold"] == 0.5
+    assert all(m.probs is not None and len(m.probs) == len(run.windows) for m in run.models)
     split = json.loads((out / "split.json").read_text())
     assert not set(split["train"]) & set(split["test"])

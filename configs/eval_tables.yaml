@@ -1,0 +1,29 @@
+# Step 9: inputs of scripts/eval_tables.py. Every entry is optional: a missing input gives an
+# empty table that says what to run. Paths are relative to the repo folder. Globs are allowed.
+runs:                              # run folders with results.json (teacher, student, pose, skeleton, cross-dataset)
+  - runs/hardneg
+  - runs/hardneg_student
+  - runs/hardneg_pose
+  - runs/hardneg_pose_kd
+  - runs/hardneg_skeleton
+  - runs/hardneg_skeleton_student
+  - runs/hardneg_cross/*           # leave-one-dataset-out (one folder per unseen dataset)
+bench:                             # scripts/benchmark.py outputs, one per device; the first is used in the main table
+  - results/bench_laptop_gpu.json
+  - results/bench_laptop_cpu.json
+  - results/bench_cloud_gpu.json
+severity_report: runs/hardneg_severity/report.json   # scripts/train_severity.py --report
+prefall: results/prefall.json      # scripts/eval_prefall.py
+people_counts: runs/hardneg/people_counts.json       # scripts/count_people.py
+risk_report: results/risk.json     # scripts/risk_report.py --json results/risk.json
+alerts_dir: runs/alerts            # alert service output (incidents.json, log.jsonl)
+alerts_config: configs/alerts.yaml # the escalation ladder table runs this config with a simulated clock
+events: runs/events.jsonl          # live demo events, matched to the trials below
+trials: results/trials.csv         # acted live trials (docs/evaluation.md); template: docs/trials_template.csv
+
+active_hours_per_day: 16           # false alarms / day = false alarms per hour of non-fall video x this
+bootstrap: 1000                    # resamples for the 95% intervals (0 = off)
+threshold: 0.5                     # used only when a run did not save its own alarm settings
+min_consecutive: 2
+fps: 30
+window: 32
