@@ -5,11 +5,10 @@ One page at the nurse station (or on any phone on the same Wi-Fi) that answers:
 how often do we get false alarms?* It is served by the step 7 alert service, so
 there is nothing extra to start.
 
-```bat
-cd /d D:\privacy-preserving-foundation-model-project
-.venv\Scripts\activate
+```powershell
+cd D:\privacy-preserving-foundation-model-project
 python scripts\alert_service.py
-:: the log prints:  dashboard: http://192.168.1.10:8000/   -> open it on the laptop or a phone
+# the log prints:  dashboard: http://192.168.1.10:8000/   -> open it on the laptop or a phone
 ```
 
 Optional password: put `DASHBOARD_PASSWORD=...` in `.env` (the browser asks for it;
@@ -41,8 +40,8 @@ any user name). Without it anyone on the same Wi-Fi can open the page. The signe
 
 ## Without the dashboard
 
-```bat
-python scripts\daily_report.py                      :: today, printed + runs\reports\<day>.html
+```powershell
+python scripts\daily_report.py                      # today, printed + runs\reports\<day>.html
 python scripts\daily_report.py --day 2026-12-11 --days 14 --json results\alerts_14d.json
 ```
 

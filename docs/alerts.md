@@ -49,8 +49,8 @@ outside the hospital) to send text only.
 `runs/alerts/feedback.jsonl` holds every false alarm and every severity rating with the
 original event (severity features included). Use it to:
 
-```bat
-:: fine-tune the severity score on the nurses' ratings (step 5)
+```powershell
+# fine-tune the severity score on the nurses' ratings (step 5)
 python scripts\train_severity.py --init configs\severity_model.json --feedback runs\alerts\feedback.jsonl
 ```
 
@@ -59,15 +59,14 @@ threshold, or add those time spans as hard negatives if you saved the video.
 
 ## Windows setup (repo at D:\privacy-preserving-foundation-model-project)
 
-```bat
-cd /d D:\privacy-preserving-foundation-model-project
-.venv\Scripts\activate
+```powershell
+cd D:\privacy-preserving-foundation-model-project
 git pull
 pip install -r requirements.txt
 
-:: 1) try it with no accounts: everything is printed, a fake fall is injected
+# 1) try it with no accounts: everything is printed, a fake fall is injected
 python scripts\alert_service.py --dry-run --test fall
-::    then type:  list    pass 1 asha    go 1 ravi    done 1 ravi    rate 1 red    (Ctrl+C to stop)
+#    then type:  list    pass 1 asha    go 1 ravi    done 1 ravi    rate 1 red    (Ctrl+C to stop)
 ```
 
 ### Telegram bot (free, real buttons, about 5 minutes)
@@ -76,19 +75,19 @@ python scripts\alert_service.py --dry-run --test fall
 2. Give it a name (e.g. `Ward A Fall Alerts`) and a username ending in `bot` (e.g. `warda_fall_bot`).
 3. BotFather replies with a token like `123456789:AAH...`. Keep it secret.
 4. Create your `.env` and paste the token:
-   ```bat
+   ```powershell
    copy .env.example .env
    notepad .env
    ```
    `TELEGRAM_BOT_TOKEN=123456789:AAH...`
 5. Every staff phone opens the bot (`t.me/warda_fall_bot`) and presses **Start**.
 6. Get their chat ids:
-   ```bat
+   ```powershell
    python scripts\alert_service.py --telegram-ids
    ```
    It prints lines like `Asha: telegram: "987654321"`.
 7. Put them in your contact list:
-   ```bat
+   ```powershell
    copy configs\contacts.example.yaml configs\contacts.yaml
    notepad configs\contacts.yaml
    ```
@@ -126,11 +125,11 @@ person, so one nurse cannot answer for another.
 
 ### Running with the camera
 
-```bat
-:: one window: camera + alerts
+```powershell
+# one window: camera + alerts
 python scripts\demo_live.py --source ipwebcam:192.168.1.5 --fall-model runs\hardneg_student\student_best.pt --zones configs\zones\room1.json --alerts
 
-:: or two terminals (the alert service keeps running if the camera demo restarts)
+# or two terminals (the alert service keeps running if the camera demo restarts)
 python scripts\demo_live.py --source ipwebcam:192.168.1.5 --fall-model runs\hardneg_student\student_best.pt --zones configs\zones\room1.json
 python scripts\alert_service.py
 ```
