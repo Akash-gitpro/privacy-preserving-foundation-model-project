@@ -21,7 +21,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from ..eval.report import run_meta, save_results, summarize_model
+from ..eval.report import run_meta, save_results, save_test_windows, summarize_model
 from ..models.checkpoint import load_checkpoint, save_checkpoint
 from ..skeleton.features import KeypointClipDataset
 from ..skeleton.keypoints import build_keypoint_cache
@@ -133,5 +133,6 @@ def run_pose_experiment(cfg: dict, out_dir: str | Path, detector: PersonDetector
                           "cross_modal_kd": bool(pc.get("teacher_logits")), "checkpoint": str(ckpt),
                           "uncertainty": results_unc})
     save_results(out_dir, results, {name: probs["test"]})
+    save_test_windows(out_dir, data, cfg)
     log.info("%s: %s", name, json.dumps(results[name]["test"]))
     return results

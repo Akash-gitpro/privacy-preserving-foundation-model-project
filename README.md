@@ -23,7 +23,7 @@ src/falldet/
   models/           VideoMAE backbone + LoRA, X3D students, self-describing checkpoints
   skeleton/         YOLO-pose keypoint sequences, ST-GCN / GRU pose models
   train/            frozen-feature baseline, LoRA, distillation, pose baseline, shared training loop
-  eval/             clip metrics, false alarms per hour, hard negatives, benchmark, comparison table
+  eval/             clip metrics, false alarms per hour, hard negatives, benchmark, comparison and report tables (step 9)
   detect/           probabilities -> fall events; live fall detector for the demo
   vision/           sources (webcam/IP Webcam/RTSP/file), YOLO-pose tracking, privacy, zones, crops, pipeline
   uncertainty/      temperature scaling, MC dropout, triage thresholds (step 4)
@@ -184,6 +184,20 @@ python scripts/daily_report.py           # the same numbers without the server
 
 Details: [docs/dashboard.md](docs/dashboard.md).
 
+## 10. Evaluation tables for the report
+
+Every table for the report (teacher vs student vs pose with 95% intervals, cross-dataset,
+privacy vs accuracy, lying != fall, uncertainty, severity, speed, pre-fall warning, fall
+risk, alerts, escalation ladder, accuracy vs number of people, live trials) from one command:
+
+```
+python scripts\eval_tables.py --latex
+python scripts\eval_tables.py --sample        # layout preview from made-up inputs (stamped SAMPLE DATA)
+```
+
+The Colab notebook builds them after training (cell 7b). Live-trial steps and what each
+table means: [docs/evaluation.md](docs/evaluation.md).
+
 ## Status
 
-Steps 1-8 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
+Steps 1-9 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).

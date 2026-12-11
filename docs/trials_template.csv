@@ -1,0 +1,6 @@
+trial,camera,start,end,fall_time,truth,people,privacy,model,notes
+1,room1,2026-12-14 10:00:00,2026-12-14 10:01:00,2026-12-14 10:00:20,fall,1,skeleton,student,forward fall onto mattress
+2,room1,2026-12-14 10:03:00,2026-12-14 10:04:00,,lying,1,skeleton,student,lies down on the floor mat on purpose
+3,room1,2026-12-14 10:06:00,2026-12-14 10:07:30,,prayer,1,skeleton,student,namaz with sajdah
+4,room1,2026-12-14 10:09:00,2026-12-14 10:10:00,2026-12-14 10:09:25,fall,2,skeleton,student,fall while a second person walks past
+5,room1,2026-12-14 10:12:00,2026-12-14 10:13:00,,bed_exit,1,skeleton,student,gets out of bed in the bed zone
