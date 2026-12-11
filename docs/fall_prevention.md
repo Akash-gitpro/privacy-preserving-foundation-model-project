@@ -80,13 +80,12 @@ they can be fitted the same way as the severity model (`weights:` in `configs/ri
 
 ## 5. Commands (Windows, from `D:\privacy-preserving-foundation-model-project`)
 
-```bat
-.venv\Scripts\activate
+```powershell
 python scripts\mark_zones.py --source ipwebcam:192.168.1.5 --camera room1
 python scripts\demo_live.py --source ipwebcam:192.168.1.5 --zones configs\zones\room1.json
 python scripts\demo_live.py --source 0 --zones configs\zones\room1.json --fall-model runs\hardneg_student\student_best.pt --voice keys
 python scripts\risk_report.py
-pytest tests\test_risk.py
+python -m pytest tests\test_risk.py
 ```
 
 Demo ideas for the viva: walk across the room side-on (a walk is measured), sit on a chair and

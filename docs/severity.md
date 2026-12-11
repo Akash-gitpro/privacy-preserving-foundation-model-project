@@ -92,13 +92,12 @@ that row in the report instead.
 
 ## 4. Commands (Windows, from `D:\privacy-preserving-foundation-model-project`)
 
-```bat
-.venv\Scripts\activate
+```powershell
 python scripts\train_severity.py
 python scripts\train_severity.py --index data\index\urfall.jsonl data\index\le2i.jsonl --keypoints data\cache\keypoints\kpts_224px_30fps_yolo11n-pose --fps 30
 python scripts\train_severity.py --init configs\severity_model.json --feedback runs\alerts\feedback.jsonl
 python scripts\demo_live.py --source 0 --fall-model runs\hardneg_student\student_best.pt --voice keys
-pytest tests\test_severity.py
+python -m pytest tests\test_severity.py
 ```
 
 Report: `runs/severity/report.json`. Settings: `configs/severity.yaml` (bands, zone risks, timings).

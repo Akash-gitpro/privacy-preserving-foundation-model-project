@@ -38,7 +38,7 @@ tests/              pytest suite (runs on CPU, no dataset needed)
 ## Setup (laptop, VS Code)
 
 ```bash
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate      # Linux/Mac; on Windows PowerShell with system Python skip this line
 # install the CUDA build of PyTorch for the RTX 3050 Ti first: https://pytorch.org/get-started/locally/
 pip install -r requirements-dev.txt
 pip install -e .
