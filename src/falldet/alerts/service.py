@@ -101,6 +101,17 @@ class AlertService:
         self.inbox: queue.Queue = queue.Queue()
         self._stop = threading.Event()
         self.sent: list[tuple[str, str, Outgoing]] = []  # (channel, contact, message), for tests and the console
+        self._restore()
+
+    def _restore(self) -> None:
+        try:
+            saved = json.loads((self.out / "incidents.json").read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError):
+            return
+        back = [i for s in saved.values() if (i := self.ladder.restore(s, self.clock()))]
+        if back:
+            log.warning("restored %d open incident(s) from before the restart: %s", len(back), [i.id for i in back])
+            self._flush_log()
 
     # ------------------------------------------------------------------ files
     def _next_id(self) -> int:

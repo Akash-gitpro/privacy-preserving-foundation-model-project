@@ -14,6 +14,8 @@ server through :meth:`WebServer.route`.
 
 from __future__ import annotations
 
+import base64
+import hmac
 import html
 import logging
 import re
@@ -25,7 +27,7 @@ from urllib.parse import parse_qs, urlparse
 from .message import BUTTON_TEXT
 
 log = logging.getLogger(__name__)
-Response = tuple[int, str, bytes]  # status, content type, body
+Response = tuple  # (status, content type, body) or (status, content type, body, extra headers)
 Handler = Callable[["Request", re.Match], Response]
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,25 +43,45 @@ def page(title: str, body: str, status: int = 200) -> Response:
 
 
 class Request:
-    def __init__(self, method: str, path: str, query: dict, form: dict) -> None:
+    def __init__(self, method: str, path: str, query: dict, form: dict, headers: dict | None = None) -> None:
         self.method, self.path, self.query, self.form = method, path, query, form
+        self.headers = headers or {}
 
 
 class WebServer:
-    def __init__(self, service, host: str = "0.0.0.0", port: int = 8000) -> None:
-        self.service, self.host, self.port = service, host, port
-        self.routes: list[tuple[str, re.Pattern, Handler]] = []
+    """``password``: pages added with ``auth=True`` (the dashboard) ask for it (HTTP basic auth, any user name).
+
+    The signed ack links never need it: the signature already proves who is answering.
+    """
+
+    def __init__(self, service, host: str = "0.0.0.0", port: int = 8000, password: str = "") -> None:
+        self.service, self.host, self.port, self.password = service, host, port, password
+        self.routes: list[tuple[str, re.Pattern, Handler, bool]] = []
         self.route("GET", r"/a/(\d+)/([\w.-]+)/(\w+)/([0-9a-f]+)", self.ack_page)
         self.route("POST", r"/a/(\d+)/([\w.-]+)/(\w+)/([0-9a-f]+)", self.ack_apply)
         self.httpd: ThreadingHTTPServer | None = None
 
-    def route(self, method: str, pattern: str, handler: Handler) -> None:
-        self.routes.append((method, re.compile(f"^{pattern}$"), handler))
+    def route(self, method: str, pattern: str, handler: Handler, auth: bool = False) -> None:
+        self.routes.append((method, re.compile(f"^{pattern}$"), handler, auth))
+
+    def authorized(self, req: Request) -> bool:
+        if not self.password:
+            return True
+        h = req.headers.get("Authorization", "")
+        if not h.startswith("Basic "):
+            return False
+        try:
+            _, _, pw = base64.b64decode(h[6:]).decode("utf-8").partition(":")
+        except ValueError:
+            return False
+        return hmac.compare_digest(pw.encode(), self.password.encode())
 
     def handle(self, req: Request) -> Response:
-        for method, rx, fn in self.routes:
+        for method, rx, fn, auth in self.routes:
             m = rx.match(req.path)
             if m and method == req.method:
+                if auth and not self.authorized(req):
+                    return 401, "text/plain", b"password needed", {"WWW-Authenticate": 'Basic realm="falldet dashboard"'}
                 return fn(req, m)
         return page("Not found", "<p>Nothing here.</p>", 404)
 
@@ -101,13 +123,17 @@ class WebServer:
                 if method == "POST":
                     n = int(self.headers.get("Content-Length") or 0)
                     form = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8", "replace")).items()}
+                query = {k: v[0] for k, v in parse_qs(u.query).items()}
                 try:
-                    status, ctype, body = server.handle(Request(method, u.path, {k: v[0] for k, v in parse_qs(u.query).items()}, form))
+                    res = server.handle(Request(method, u.path, query, form, dict(self.headers.items())))
                 except Exception as e:
                     log.exception("web request failed")
-                    status, ctype, body = page("Error", f"<p>{html.escape(str(e))}</p>", 500)
+                    res = page("Error", f"<p>{html.escape(str(e))}</p>", 500)
+                status, ctype, body = res[:3]
                 self.send_response(status)
                 self.send_header("Content-Type", ctype)
+                for k, v in (res[3] if len(res) > 3 else {}).items():
+                    self.send_header(k, v)
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()

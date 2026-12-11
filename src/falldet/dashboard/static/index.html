@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fall alerts - nurse dashboard</title>
+<style>
+.viz-root{color-scheme:light;
+  --page:#f9f9f9;--surface-1:#ffffff;--text-primary:#191919;--text-secondary:#666666;--grid:#e7e7e7;
+  --series-1:#257de0;--series-2:#f47230;--series-3:#00b894;
+  --good:#0aac23;--warning:#fbb315;--serious:#f18a59;--critical:#dc3c3d;--on-fill:#ffffff}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;
+  --page:#0b0b0b;--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--grid:#303030;
+  --series-1:#338ced;--series-2:#e76624;--series-3:#00a888}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.viz-root{background:var(--page);color:var(--text-primary);min-height:100vh}
+header{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;padding:.7rem 1.2rem;background:var(--surface-1);border-bottom:1px solid var(--grid)}
+header h1{font-size:1.1rem;margin:0 1rem 0 0}
+nav button,.btn{font:inherit;border:1px solid var(--grid);background:var(--surface-1);color:var(--text-primary);padding:.4rem .8rem;border-radius:.5rem;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--text-primary);color:var(--surface-1)}
+.me{margin-left:auto;color:var(--text-secondary);font-size:.9rem}
+.me select{font:inherit;padding:.3rem}
+main{padding:1rem 1.2rem;max-width:84rem;margin:0 auto}
+section[hidden]{display:none}
+h2{font-size:1rem;margin:1.4rem 0 .6rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:.9rem}
+.card{background:var(--surface-1);border:1px solid var(--grid);border-radius:.7rem;padding:.8rem}
+.cam img{width:100%;border-radius:.4rem;background:#000;aspect-ratio:4/3;object-fit:contain}
+.row{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.muted{color:var(--text-secondary);font-size:.86rem}
+.pill{display:inline-flex;align-items:center;gap:.3rem;padding:.12rem .55rem;border-radius:1rem;font-size:.8rem;font-weight:600;color:var(--on-fill)}
+.pill.good{background:var(--good)}.pill.critical{background:var(--critical)}
+.pill.warning{background:var(--warning);color:#0b0b0b}.pill.serious{background:var(--serious);color:#0b0b0b}
+.pill.off{background:var(--grid);color:var(--text-primary)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:.7rem}
+.tile{background:var(--surface-1);border:1px solid var(--grid);border-radius:.6rem;padding:.7rem}
+.tile b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}
+.tile span{color:var(--text-secondary);font-size:.85rem}
+.inc{border-left:5px solid var(--critical)}
+.inc.accepted{border-left-color:var(--good)}
+.inc img{width:9rem;border-radius:.3rem;float:right;margin-left:.6rem}
+.actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem;clear:both}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--text-secondary);font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font-size:.85rem;color:var(--text-secondary);margin:.2rem 0 .4rem}
+.legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:2px;margin-right:.3rem;vertical-align:-1px}
+.tip{position:fixed;pointer-events:none;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--grid);
+  border-radius:.4rem;padding:.4rem .6rem;font-size:.82rem;box-shadow:0 2px 8px rgba(0,0,0,.15);display:none;z-index:9}
+table{border-collapse:collapse;width:100%;font-size:.86rem;background:var(--surface-1)}
+th,td{border-bottom:1px solid var(--grid);padding:.35rem .5rem;text-align:left;vertical-align:top}
+th{color:var(--text-secondary);font-weight:600}
+td img{width:6rem;border-radius:.25rem}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:.9rem}
+#toast{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:var(--text-primary);color:var(--surface-1);
+  padding:.5rem 1rem;border-radius:.5rem;display:none}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <h1>🛡️ Fall alerts</h1>
+  <nav role="tablist">
+    <button role="tab" data-tab="live" aria-selected="true">Live</button>
+    <button role="tab" data-tab="history">History</button>
+    <button role="tab" data-tab="report">Daily report</button>
+    <button role="tab" data-tab="false">False alarms</button>
+  </nav>
+  <label class="me">I am <select id="me"><option value="">choose...</option></select></label>
+</header>
+<main>
+<section id="tab-live">
+  <div class="tiles" id="today"></div>
+  <h2>Needs someone now</h2>
+  <div class="grid" id="open"></div>
+  <h2>Cameras</h2>
+  <div class="grid" id="cams"></div>
+</section>
+
+<section id="tab-history" hidden>
+  <div class="row"><h2>Last <select id="days"><option>7</option><option selected>14</option><option>30</option></select> days</h2>
+    <a class="btn" href="/incidents.csv">Download CSV</a></div>
+  <div class="tiles" id="histTiles"></div>
+  <div class="charts">
+    <div class="card"><h2>Alerts per day</h2><div class="legend" id="legDays"></div><div class="chart" id="chDays"></div></div>
+    <div class="card"><h2>Median time to "I'm going" (seconds)</h2><div class="chart" id="chResp"></div></div>
+    <div class="card"><h2>Alerts by hour of day</h2><div class="chart" id="chHours"></div></div>
+  </div>
+  <details><summary class="muted">Show as table</summary><table id="histTable"></table></details>
+  <h2>Incidents</h2><table id="incTable"></table>
+</section>
+
+<section id="tab-report" hidden>
+  <div class="row"><h2>Daily report <input type="date" id="day"></h2><a class="btn" id="printLink" target="_blank">Printable report</a></div>
+  <div class="tiles" id="repTiles"></div>
+  <h2>By room</h2><table id="repRooms"></table>
+  <h2>Who responded</h2><table id="repStaff"></table>
+</section>
+
+<section id="tab-false" hidden>
+  <p class="muted">Every alert a nurse marked "False alarm". They are saved in runs/alerts/feedback.jsonl to tune thresholds
+    and add hard negatives later. Look for rooms or hours that repeat.</p>
+  <div class="tiles" id="faTiles"></div>
+  <h2>By room</h2><table id="faRooms"></table>
+  <h2>List</h2><table id="faTable"></table>
+</section>
+</main>
+<div class="tip" id="tip"></div>
+<div id="toast"></div>
+</div>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+};
+const SVG = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs = {}) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+const fmtS = (x) => x == null ? "-" : x < 120 ? `${Math.round(x)} s` : `${(x / 60).toFixed(1)} min`;
+const pct = (x) => x == null ? "-" : `${Math.round(100 * x)}%`;
+const TYPES = { fall: "🚨 Fall", bed_exit: "🛏️ Bed exit", bed_sit_up: "🛏️ Sitting up", unsteady: "⚠️ Unsteady" };
+const STATE = { open: ["critical", "⏳ Waiting"], accepted: ["good", "✅ Someone going"], resolved: ["good", "✔ Resolved"],
+  false_alarm: ["warning", "🚫 False alarm"], cancelled: ["off", "↩ Cancelled"], expired: ["off", "Expired"] };
+const pill = (state) => { const [c, t] = STATE[state] || ["off", state]; return el("span", { class: `pill ${c}` }, t); };
+let BUTTONS = {}, CONTACTS = [], CAN_ACT = false;
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 3500); }
+async function api(path) { const r = await fetch(path, { cache: "no-store" }); if (!r.ok) throw new Error(r.status); return r.json(); }
+
+// ------------------------------------------------------------------ tabs
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach((x) => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("main section").forEach((s) => s.hidden = s.id !== `tab-${b.dataset.tab}`);
+  ({ history: loadHistory, report: loadReport, false: loadFalse, live: loadLive })[b.dataset.tab]();
+}));
+$("#me").addEventListener("change", (e) => localStorage.setItem("falldet_me", e.target.value));
+
+function tiles(node, items) {
+  node.replaceChildren(...items.map(([label, value]) => el("div", { class: "tile" }, el("b", {}, value), el("span", {}, label))));
+}
+
+// ------------------------------------------------------------------ live
+async function act(incident, action) {
+  const contact = $("#me").value;
+  if (!contact) { toast("Choose who you are at the top right first."); $("#me").focus(); return; }
+  const body = new URLSearchParams({ incident, contact, action });
+  const r = await fetch("/api/act", { method: "POST", body });
+  const j = await r.json();
+  toast(j.reply);
+  loadLive();
+}
+
+function incidentCard(i) {
+  const card = el("div", { class: `card inc ${i.state}` });
+  if (i.image_url) card.append(el("img", { src: i.image_url, alt: "privacy-filtered snapshot" }));
+  const waited = i.opened ? (Date.now() / 1000 - i.opened) : null;
+  card.append(
+    el("div", { class: "row" }, el("b", {}, `${TYPES[i.type] || i.type} · ${i.room}`), pill(i.state)),
+    el("div", { class: "muted" }, `#${i.incident} at ${(i.time || "").slice(-8)} · ${fmtS(waited)} ago · level ${i.level} · ${i.reminders} reminder(s)`),
+  );
+  if (i.severity != null) card.append(el("div", {}, `Severity ${i.severity}/100 ${String(i.band || "").toUpperCase()}`));
+  if (i.reason) card.append(el("div", { class: "muted" }, i.reason));
+  if (i.responder) card.append(el("div", {}, `Going: ${i.responder_name}`));
+  if (CAN_ACT) {
+    const acts = i.state === "open" ? ["go", "pass", "false"] : ["done", "false"];
+    card.append(el("div", { class: "actions" }, ...acts.map((a) => el("button", { class: "btn", onclick: () => act(i.incident, a) }, BUTTONS[a] || a))));
+  }
+  return card;
+}
+
+function camCard(c) {
+  const risk = c.risk && c.risk.score != null ? `fall risk ${c.risk.score} ${c.risk.band}` : "fall risk: not enough data";
+  const status = !c.online ? el("span", { class: "pill off" }, "⏻ Offline")
+    : c.alarm ? el("span", { class: "pill critical" }, "🚨 Alarm") : c.warning ? el("span", { class: "pill warning" }, "⚠️ Warning")
+    : el("span", { class: "pill good" }, "● Live");
+  return el("div", { class: "card cam" },
+    el("div", { class: "row" }, el("b", {}, c.room_name || c.camera), status),
+    c.has_image ? el("img", { src: `/img/live/${encodeURIComponent(c.camera)}.jpg?t=${Date.now()}`, alt: `privacy-filtered view of ${c.room_name || c.camera}` }) : null,
+    el("div", { class: "muted" }, `${c.people} in view · ${c.fps} fps · privacy ${c.privacy} · ${c.online ? "updated " + c.age_s + " s ago" : "last seen " + c.time}`),
+    c.alarm ? el("div", {}, c.alarm) : null,
+    el("div", { class: "muted", title: c.risk ? c.risk.reason : "" }, risk));
+}
+
+async function loadLive() {
+  const d = await api("/api/live");
+  BUTTONS = d.buttons; CAN_ACT = d.can_act;
+  if (!CONTACTS.length && d.contacts.length) {
+    CONTACTS = d.contacts;
+    const sel = $("#me");
+    for (const c of CONTACTS) sel.append(el("option", { value: c.key }, c.name));
+    sel.value = localStorage.getItem("falldet_me") || "";
+  }
+  const t = d.today;
+  tiles($("#today"), [["Alerts today", t.alerts], ["Waiting now", d.open.filter((i) => i.state === "open").length],
+    ["Median response today", fmtS(t.response.median)], ["False alarms today", t.false_alarms], ["Escalated today", t.escalated]]);
+  $("#open").replaceChildren(...(d.open.length ? d.open.map(incidentCard) : [el("div", { class: "muted" }, "Nothing open. All quiet.")]));
+  $("#cams").replaceChildren(...(d.cameras.length ? d.cameras.map(camCard)
+    : [el("div", { class: "muted" }, "No camera has reported yet. Start scripts/demo_live.py.")]));
+}
+
+// ------------------------------------------------------------------ charts (plain SVG, hover tooltips)
+const tip = $("#tip");
+function showTip(ev, lines) {
+  tip.replaceChildren(...lines.map((l, k) => k === 0 ? el("b", {}, l) : el("div", {}, l)));
+  tip.style.display = "block";
+  tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (ev.clientY + 12) + "px";
+}
+const hideTip = () => tip.style.display = "none";
+const css = (v) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+
+function frame(node, W, H, max, ticks = 4) {
+  const m = { l: 34, r: 8, t: 8, b: 22 };
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const y = (v) => H - m.b - (H - m.t - m.b) * v / (max || 1);
+  for (let k = 0; k <= ticks; k++) {
+    const v = Math.round((max || 1) * k / ticks);
+    svg.append(sv("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1 }));
+    const t = sv("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }); t.textContent = v; svg.append(t);
+  }
+  node.replaceChildren(svg);
+  return { svg, m, y, plotW: W - m.l - m.r };
+}
+const widthOf = (node) => Math.max(280, Math.floor(node.clientWidth || 560));
+function xLabel(svg, x, H, text) { const t = sv("text", { x, y: H - 6, "text-anchor": "middle" }); t.textContent = text; svg.append(t); }
+function niceMax(v) {  // a top value that splits into 4 whole-number ticks (counts and seconds)
+  if (v <= 4) return Math.max(1, Math.ceil(v));
+  const raw = v / 4, p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw && Number.isInteger(s)) || Math.ceil(raw);
+  return step * 4;
+}
+const every = (n, plotW, px = 44) => Math.max(1, Math.ceil(n * px / plotW));
+
+function stackedBars(node, legend, rows, keys, H = 220) {
+  const W = widthOf(node);
+  const max = niceMax(Math.max(...rows.map((r) => keys.reduce((s, k) => s + r[k.key], 0)), 1));
+  const { svg, m, y, plotW } = frame(node, W, H, max, Math.min(4, max));
+  const bw = plotW / rows.length, barW = Math.max(4, Math.min(28, bw * 0.62));
+  legend.replaceChildren(...keys.map((k) => el("span", {}, el("i", { style: `background:${css(k.color)}` }), k.label)));
+  rows.forEach((r, i) => {
+    const x = m.l + i * bw + (bw - barW) / 2;
+    let base = 0;
+    const segs = keys.filter((k) => r[k.key] > 0);
+    segs.forEach((k, j) => {
+      const top = base + r[k.key];
+      const y0 = y(base), y1 = y(top), h = Math.max(0, y0 - y1 - (j < segs.length - 1 ? 2 : 0));
+      const rTop = j === segs.length - 1 ? 4 : 0;
+      svg.append(sv("path", { d: roundTop(x, y0 - h, barW, h, rTop), fill: css(k.color) }));
+      base = top;
+    });
+    const hit = sv("rect", { x: m.l + i * bw, y: m.t, width: bw, height: H - m.t - m.b, fill: "transparent" });
+    hit.addEventListener("pointermove", (ev) => showTip(ev, [r.day, ...keys.map((k) => `${k.label}: ${r[k.key]}`)]));
+    hit.addEventListener("pointerleave", hideTip);
+    svg.append(hit);
+    if (i % every(rows.length, plotW) === 0) xLabel(svg, x + barW / 2, H, r.day.slice(5));
+  });
+}
+function roundTop(x, y, w, h, r) {
+  r = Math.min(r, h, w / 2);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+
+function lineChart(node, rows, key, label, H = 220) {
+  const W = widthOf(node);
+  const vals = rows.map((r) => r[key]);
+  const max = niceMax(Math.max(...vals.filter((v) => v != null), 1));
+  const { svg, m, y, plotW } = frame(node, W, H, max);
+  const x = (i) => m.l + (rows.length === 1 ? plotW / 2 : plotW * i / (rows.length - 1));
+  let d = "", pen = false;
+  vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i)},${y(v)}`; pen = true; });
+  svg.append(sv("path", { d, fill: "none", stroke: css("--series-1"), "stroke-width": 2, "stroke-linejoin": "round" }));
+  vals.forEach((v, i) => { if (v != null) svg.append(sv("circle", { cx: x(i), cy: y(v), r: 4, fill: css("--series-1"), stroke: css("--surface-1"), "stroke-width": 2 })); });
+  const cross = sv("line", { y1: m.t, y2: H - m.b, stroke: css("--text-secondary"), "stroke-width": 1, visibility: "hidden" });
+  svg.append(cross);
+  rows.forEach((r, i) => { if (i % every(rows.length, plotW) === 0) xLabel(svg, x(i), H, r.day.slice(5)); });
+  const hit = sv("rect", { x: m.l, y: m.t, width: plotW, height: H - m.t - m.b, fill: "transparent" });
+  hit.addEventListener("pointermove", (ev) => {
+    const box = svg.getBoundingClientRect();
+    const px = (ev.clientX - box.left) * W / box.width;
+    const i = Math.max(0, Math.min(rows.length - 1, Math.round((px - m.l) / (plotW / Math.max(1, rows.length - 1)))));
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    showTip(ev, [rows[i].day, `${label}: ${vals[i] == null ? "no alerts" : fmtS(vals[i])}`]);
+  });
+  hit.addEventListener("pointerleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); });
+  svg.append(hit);
+}
+
+function hourBars(node, counts, H = 220) {
+  const W = widthOf(node);
+  const max = niceMax(Math.max(...counts, 1));
+  const { svg, m, y, plotW } = frame(node, W, H, max, Math.min(4, max));
+  const bw = plotW / 24, barW = bw * 0.62;
+  counts.forEach((c, h) => {
+    const x = m.l + h * bw + (bw - barW) / 2;
+    if (c > 0) svg.append(sv("path", { d: roundTop(x, y(c), barW, y(0) - y(c), 4), fill: css("--series-1") }));
+    const hit = sv("rect", { x: m.l + h * bw, y: m.t, width: bw, height: H - m.t - m.b, fill: "transparent" });
+    hit.addEventListener("pointermove", (ev) => showTip(ev, [`${String(h).padStart(2, "0")}:00-${String(h).padStart(2, "0")}:59`, `${c} alert(s)`]));
+    hit.addEventListener("pointerleave", hideTip);
+    svg.append(hit);
+    if (h % 3 === 0) xLabel(svg, x + barW / 2, H, String(h).padStart(2, "0"));
+  });
+}
+
+function table(node, head, rows) {
+  node.replaceChildren(el("tr", {}, ...head.map((h) => el("th", {}, h))),
+    ...(rows.length ? rows.map((r) => el("tr", {}, ...r.map((c) => el("td", {}, c)))) : [el("tr", {}, el("td", { colspan: head.length }, "Nothing yet"))]));
+}
+const thumb = (i) => i.image_url ? el("a", { href: i.image_url, target: "_blank" }, el("img", { src: i.image_url, alt: "snapshot", loading: "lazy" })) : "";
+
+// ------------------------------------------------------------------ history
+async function loadHistory() {
+  const n = $("#days").value;
+  const [h, incs] = await Promise.all([api(`/api/history?days=${n}`), api(`/api/incidents?days=${n}`)]);
+  const s = h.summary;
+  tiles($("#histTiles"), [["Alerts", s.alerts], ["Falls", s.falls], ["Bed exits", s.bed_exits],
+    ["False-alarm rate", pct(s.false_alarm_rate)], ["Median response", fmtS(s.response.median)],
+    ["90% answered within", fmtS(s.response.p90)], ["Escalated", s.escalated]]);
+  stackedBars($("#chDays"), $("#legDays"), h.days, [
+    { key: "genuine", label: "Real alerts", color: "--series-1" },
+    { key: "false_alarms", label: "False alarms", color: "--series-2" },
+    { key: "cancelled", label: "Cancelled (person okay)", color: "--series-3" }]);
+  lineChart($("#chResp"), h.days, "median_response_s", "Median response");
+  hourBars($("#chHours"), h.by_hour);
+  table($("#histTable"), ["Day", "Alerts", "Real", "False alarms", "Cancelled", "Median response", "Escalated"],
+    h.days.map((d) => [d.day, d.alerts, d.genuine, d.false_alarms, d.cancelled, fmtS(d.median_response_s), d.escalated]));
+  table($("#incTable"), ["", "#", "Time", "Room", "Type", "Severity", "Outcome", "Responder", "Response", "Reason"],
+    incs.map((i) => [thumb(i), i.incident, i.time || "", i.room, TYPES[i.type] || i.type,
+      i.severity == null ? "" : `${i.severity} ${i.band || ""}`, pill(i.state), i.responder_name || "-", fmtS(i.response_s), i.reason || ""]));
+}
+$("#days").addEventListener("change", loadHistory);
+let _rs; addEventListener("resize", () => { clearTimeout(_rs); _rs = setTimeout(() => { if (!$("#tab-history").hidden) loadHistory(); }, 250); });
+
+// ------------------------------------------------------------------ daily report
+async function loadReport() {
+  const day = $("#day").value || new Date().toLocaleDateString("en-CA");
+  $("#day").value = day;
+  $("#printLink").href = `/report/${day}`;
+  const r = await api(`/api/report?day=${day}`);
+  const s = r.summary;
+  tiles($("#repTiles"), [["Alerts", s.alerts], ["Falls", s.falls], ["Bed exits", s.bed_exits], ["Notices", s.notices],
+    ["False alarms", `${s.false_alarms} (${pct(s.false_alarm_rate)})`], ["Median response", fmtS(s.response.median)],
+    ["Slowest response", fmtS(s.response.max)], ["Escalated", s.escalated], ["Still open", s.states.open + s.states.accepted]]);
+  table($("#repRooms"), ["Room", "Alerts", "Falls", "Bed exits", "False alarms", "Median response", "Escalated"],
+    r.rooms.map((x) => [x.room, x.alerts, x.falls, x.bed_exits, x.false_alarms, fmtS(x.response.median), x.escalated]));
+  table($("#repStaff"), ["Staff", "Accepted", "Median response", "Slowest"], r.responders.map((x) => [x.name || x.contact, x.n, fmtS(x.median), fmtS(x.max)]));
+}
+$("#day").addEventListener("change", loadReport);
+
+// ------------------------------------------------------------------ false alarms
+async function loadFalse() {
+  const incs = await api("/api/incidents?days=30&state=false_alarm");
+  const byRoom = {};
+  for (const i of incs) byRoom[i.room] = (byRoom[i.room] || 0) + 1;
+  const hours = {};
+  for (const i of incs) { const h = (i.time || "").slice(11, 13); if (h) hours[h] = (hours[h] || 0) + 1; }
+  const topHour = Object.entries(hours).sort((a, b) => b[1] - a[1])[0];
+  tiles($("#faTiles"), [["False alarms (30 days)", incs.length], ["Rooms affected", Object.keys(byRoom).length],
+    ["Most common hour", topHour ? `${topHour[0]}:00` : "-"]]);
+  table($("#faRooms"), ["Room", "False alarms"], Object.entries(byRoom).sort((a, b) => b[1] - a[1]));
+  table($("#faTable"), ["", "#", "Time", "Room", "Type", "Severity", "Reason", "Marked by"],
+    incs.map((i) => [thumb(i), i.incident, i.time || "", i.room, TYPES[i.type] || i.type,
+      i.severity == null ? "" : `${i.severity} ${i.band || ""}`, i.reason || "", i.closed_by_name || "-"]));
+}
+
+loadLive().catch((e) => toast("Cannot reach the alert service: " + e.message));
+setInterval(() => { if (!$("#tab-live").hidden) loadLive().catch(() => {}); }, 2000);
+</script>
+</body>
+</html>

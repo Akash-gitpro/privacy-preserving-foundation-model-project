@@ -30,6 +30,7 @@ alarm:                           # sound at the nurse station laptop while an al
   sound: beep                    # beep | none | path/to/alarm.wav
   repeat_s: 4
   freq: 1800
-web:                             # signed "I'm going" links for WhatsApp / e-mail (phones on the same Wi-Fi)
+web:                             # signed "I'm going" links for WhatsApp / e-mail + the step 8 dashboard
   port: 8000
+  dashboard: true                # http://<laptop-ip>:8000/ ; set DASHBOARD_PASSWORD in .env to protect it
   base_url: ""                   # e.g. http://192.168.1.10:8000 (your laptop's Wi-Fi IPv4 from ipconfig); empty = no links
