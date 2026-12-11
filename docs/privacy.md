@@ -22,3 +22,8 @@ built so that **raw pixels never leave the vision pipeline**.
   builds privacy-filtered training caches, and `data.privacy=skeleton` trains/tests
   on them, so "accuracy with privacy vs without" is a direct, honest comparison.
 * Zone files and any recordings are site-specific and git-ignored.
+* **Alert snapshots** (step 7): the picture sent with an alert is the same
+  privacy-filtered frame shown on screen (blurred faces or skeleton only), saved to
+  `runs/snapshots/` (git-ignored). Contacts outside the hospital (`image: false`)
+  get text only. Bot tokens, passwords and the contact list live in `.env` and
+  `configs/contacts.yaml`, both git-ignored.

@@ -19,7 +19,7 @@ So the model is trained by **weak supervision**, in two stages:
 2. **Nurse feedback** (:func:`load_feedback`). Every alert written to
    ``runs/events.jsonl`` carries its raw severity features. When a nurse rates
    an event (``"nurse_severity": "green" | "amber" | "red"`` or 0..100; the
-   step 8 dashboard writes it), ``scripts/train_severity.py --feedback`` fine-tunes
+   step 7 alert service saves it to ``runs/alerts/feedback.jsonl``), ``scripts/train_severity.py --feedback`` fine-tunes
    the model on those ratings with a high weight. This is how the score adapts
    to one ward.
 """
