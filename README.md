@@ -31,7 +31,7 @@ src/falldet/
   severity/         fall severity 0-100: features, monotone model, expert + nurse labels, live monitor (step 5)
   risk/             unsteady warning, bed-exit alert, passive gait / chair-rise, fall-risk score (step 6)
   alerts/           Telegram / WhatsApp / e-mail / alarm with the "I'm going" escalation ladder (step 7)
-  dashboard/        later build step (see docs/roadmap.md)
+  dashboard/        nurse dashboard: live cameras, open alerts, history, daily report, false alarms (step 8)
 tests/              pytest suite (runs on CPU, no dataset needed)
 ```
 
@@ -171,6 +171,19 @@ python scripts/demo_live.py --source 0 --fall-model runs/hardneg_student/student
 
 Telegram bot token, Gmail app password, WhatsApp and Windows steps: [docs/alerts.md](docs/alerts.md).
 
+## 9. Nurse dashboard
+
+The alert service also serves a dashboard at `http://<laptop-ip>:8000/`: open alerts with
+"I'm going" buttons, a live privacy-filtered view and fall-risk score per camera, response
+times, false alarms, alerts by hour, and a printable daily handover report.
+
+```bash
+python scripts/alert_service.py          # prints the dashboard address
+python scripts/daily_report.py           # the same numbers without the server
+```
+
+Details: [docs/dashboard.md](docs/dashboard.md).
+
 ## Status
 
-Steps 1-7 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).
+Steps 1-8 of [docs/roadmap.md](docs/roadmap.md) are implemented. Privacy design: [docs/privacy.md](docs/privacy.md).

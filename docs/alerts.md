@@ -151,7 +151,7 @@ The `camera` name in the zones file is mapped to a room name under `rooms:` in
 
 ## Limits
 
-* Open incidents are not restored if the alert service itself is restarted (the log is kept, ids continue).
+* If the alert service is restarted, open and accepted incidents are taken back from `runs/alerts/incidents.json` and reminders start again at once. Ladders running inside `demo_live.py --alerts` stop with the demo, so use the separate `scripts/alert_service.py` for anything longer than a demo.
 * The service runs on one laptop; in a real deployment it would run on an always-on
   mini PC with a UPS, and the WhatsApp Cloud API would need approved templates.
 * The alarm sound plays on the laptop running the service (the nurse station), not in the patient's room.

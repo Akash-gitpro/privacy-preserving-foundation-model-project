@@ -91,7 +91,8 @@ class Incident:
                 "closed_by": self.closed_by, "reminders": self.reminders, "rating": self.rating,
                 "room": self.event.get("room") or self.event.get("camera"), "time": self.event.get("time"),
                 "severity": self.event.get("severity"), "band": self.event.get("band"),
-                "reason": self.event.get("reason"), "image": self.event.get("image")}
+                "reason": self.event.get("reason"), "image": self.event.get("image"),
+                "source": self.source, "event": self.event}
 
 
 class EscalationLadder:
@@ -148,6 +149,27 @@ class EscalationLadder:
     def find(self, event: dict) -> Incident | None:
         iid = self.by_source.get(source_key(event))
         return self.incidents.get(iid) if iid else None
+
+    def restore(self, saved: dict, t: float) -> Incident | None:
+        """Take back an open / accepted incident from incidents.json after the service restarted.
+
+        Reminders restart at once: an alert must not be lost because the laptop or the service restarted.
+        """
+        if saved.get("state") not in (OPEN, ACCEPTED) or "event" not in saved:
+            return None
+        inc = Incident(int(saved["incident"]), saved.get("source", f"restored|{saved['incident']}"), saved["type"],
+                       saved["route"], dict(saved["event"]), saved.get("opened") or t, saved["state"],
+                       int(saved.get("level") or 0), list(saved.get("notified") or []), set(saved.get("declined") or []),
+                       saved.get("responder"), saved.get("accepted_at"), reminders=int(saved.get("reminders") or 0))
+        if inc.state == ACCEPTED and inc.accepted_at is None:
+            inc.state = OPEN
+        wait = self._wait(inc.level)
+        inc.level_deadline = t + wait if (wait is not None and inc.route == LADDER) else None
+        inc.next_repeat = t if inc.route == LADDER else float("inf")
+        self.incidents[inc.id] = inc
+        self.by_source[inc.source] = inc.id
+        self._rec(inc, "restored", t)
+        return inc
 
     @property
     def waiting(self) -> list[Incident]:

@@ -45,6 +45,7 @@ import _bootstrap  # noqa: F401
 import cv2
 import yaml
 
+from falldet.dashboard import StatusWriter
 from falldet.detect.live import SCENE, LiveFallDetector
 from falldet.detect.verify import CANCELLED, FallVerifier, camera_ok_map
 from falldet.risk import RiskSuite
@@ -91,6 +92,7 @@ def main() -> None:
     ap.add_argument("--events", type=Path, default=Path("runs/events.jsonl"), help="alert / cancel decisions are appended here")
     ap.add_argument("--snapshots", type=Path, default=Path("runs/snapshots"),
                     help="privacy-filtered picture of each alert / warning (sent with the alert)")
+    ap.add_argument("--no-status", action="store_true", help="do not write runs/status/<camera>.json/.jpg for the dashboard")
     ap.add_argument("--alerts", action="store_true", help="also run the step 7 alert service in this window")
     ap.add_argument("--alerts-config", default="configs/alerts.yaml")
     ap.add_argument("--alerts-dry-run", action="store_true", help="print alert messages instead of sending")
@@ -136,6 +138,7 @@ def main() -> None:
     camera = args.camera or (zone_map.camera if zone_map else "camera")
     run_id = time.strftime("%Y%m%d-%H%M%S")  # case ids restart every run: (camera, run, case_id) is unique
     current = {"vis": None, "n": 0}
+    status = None if args.no_status else StatusWriter(camera, out_dir=args.events.parent / "status")
 
     alert_service, alert_web = None, None
     if args.alerts:
@@ -241,6 +244,13 @@ def main() -> None:
                 draw_unsteady(vis, res.persons, risk.unsteady_tracks(t))
                 if risk_banner and t < risk_banner[1]:
                     draw_alarm_banner(vis, risk_banner[0], "amber", row=1)
+            if status:
+                alarm_txt = ""
+                if verifier and verifier.open_keys:
+                    ids = ", ".join("scene" if k == SCENE else f"ID {k}" for k in sorted(verifier.open_keys))
+                    alarm_txt = ("fall alert sent" if verifier.alerted_open_keys else "possible fall, checking") + f" ({ids})"
+                warn_txt = risk_banner[0] if risk_banner and t < risk_banner[1] else ""
+                status.update(vis, fps, len(res.persons), pipe.privacy, alarm_txt, warn_txt)
             if args.save:
                 if writer is None:
                     args.save.parent.mkdir(parents=True, exist_ok=True)
