@@ -33,7 +33,7 @@ def _test_set(meta: dict) -> str:
 
 
 def rows_from_results(path: Path) -> list[dict[str, Any]]:
-    res = json.loads(Path(path).read_text())
+    res = json.loads(Path(path).read_text(encoding="utf-8"))
     meta = res.get("meta", {})
     rows = []
     for name, r in res.items():
@@ -60,7 +60,7 @@ def load_bench(path: Path | None) -> tuple[dict[str, dict], dict | None, dict]:
     """``(by model name, yolo row or None, environment)``."""
     if not path:
         return {}, None, {}
-    b = json.loads(Path(path).read_text())
+    b = json.loads(Path(path).read_text(encoding="utf-8"))
     by = {r["model"]: r for r in b["results"] if r["kind"] != "detector"}
     yolo = next((r for r in b["results"] if r["kind"] == "detector"), None)
     return by, yolo, b.get("environment", {})
@@ -105,7 +105,7 @@ def to_markdown(rows: list[dict], yolo: dict | None = None, env: dict | None = N
 
 def write_csv(rows: list[dict], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", newline="") as f:
+    with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(COLUMNS))
         w.writeheader()
         w.writerows({c: r.get(c) for c in COLUMNS} for r in rows)

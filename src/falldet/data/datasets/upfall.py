@@ -55,7 +55,7 @@ def _parse_ts(text: str) -> float | None:
 def _tag_segments(csv_path: Path) -> list[list[float]] | None:
     """Fall segments (seconds from trial start) from a per-trial CSV, or ``None`` if unusable."""
     try:
-        with open(csv_path, newline="", errors="ignore") as f:
+        with open(csv_path, newline="", errors="ignore", encoding="utf-8") as f:
             rows = list(csv.reader(f))
     except OSError:
         return None

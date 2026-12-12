@@ -71,7 +71,7 @@ def main() -> None:
 
     report = {"environment": environment(args.device), "results": rows}
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(report, indent=1))
+    args.out.write_text(json.dumps(report, indent=1), encoding="utf-8")
     print(f"\n{json.dumps(report['environment'])}\n")
     print("| model | params (M) | latency (ms) | p95 (ms) | clips or frames / s | precision |")
     print("|---|---:|---:|---:|---:|---|")

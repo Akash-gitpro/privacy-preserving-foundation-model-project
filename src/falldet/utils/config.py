@@ -11,7 +11,7 @@ import yaml
 
 def load_config(path: str | Path, overrides: list[str] | None = None) -> dict[str, Any]:
     """Load a YAML file and apply overrides such as ``train.lr=1e-4``."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
     for item in overrides or []:
         key, _, raw = item.partition("=")

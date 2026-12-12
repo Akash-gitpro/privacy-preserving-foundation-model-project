@@ -37,7 +37,7 @@ def _fall_class_id(folder: Path, raw: Path) -> int:
     for d in [folder, *folder.parents]:
         f = d / "classes.txt"
         if f.exists():
-            names = [ln.strip().lower() for ln in f.read_text(errors="ignore").splitlines() if ln.strip()]
+            names = [ln.strip().lower() for ln in f.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
             for i, n in enumerate(names):
                 if n.replace("-", "").replace("_", "") == "fall":
                     return i
@@ -50,7 +50,7 @@ def _frame_labels(folder: Path, fall_id: int) -> np.ndarray:
     txts = sorted((p for p in folder.glob("*.txt") if p.name.lower() != "classes.txt"), key=lambda p: natural_key(p.name))
     lab = []
     for t in txts:
-        first = t.read_text(errors="ignore").split()
+        first = t.read_text(encoding="utf-8", errors="ignore").split()
         lab.append(bool(first) and first[0].isdigit() and int(first[0]) == fall_id)
     return np.array(lab, dtype=bool)
 

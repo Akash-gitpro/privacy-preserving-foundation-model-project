@@ -47,7 +47,7 @@ def main() -> None:
                 "video_recall": r["test_video"]["video_recall"], "false_alarm_rate": r["test_video"]["false_alarm_rate"],
             })
     out_root.mkdir(parents=True, exist_ok=True)
-    with open(out_root / "cross_dataset_summary.csv", "w", newline="") as f:
+    with open(out_root / "cross_dataset_summary.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)

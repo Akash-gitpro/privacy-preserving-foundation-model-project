@@ -55,7 +55,7 @@ from falldet.vision.draw import draw_alarm_banner, draw_fall_scores, draw_severi
 
 
 def load_severity(path: str) -> SeverityMonitor | None:
-    cfg = yaml.safe_load(open(path)) if Path(path).exists() else {}
+    cfg = yaml.safe_load(open(path, encoding="utf-8")) if Path(path).exists() else {}
     model_path = Path(cfg.get("model", "configs/severity_model.json"))
     if not model_path.exists():
         print(f"severity: {model_path} not found (python scripts/train_severity.py), severity off")
@@ -98,7 +98,7 @@ def main() -> None:
     ap.add_argument("--alerts-dry-run", action="store_true", help="print alert messages instead of sending")
     args = ap.parse_args()
 
-    cfg = yaml.safe_load(open(args.config)) if Path(args.config).exists() else {}
+    cfg = yaml.safe_load(open(args.config, encoding="utf-8")) if Path(args.config).exists() else {}
     pose_cfg = cfg.get("pose", {})
     source = args.source or cfg.get("source", "0")
     privacy = args.privacy or cfg.get("privacy", "blur_face")
@@ -120,7 +120,7 @@ def main() -> None:
     if fall:
         from falldet.voice import KeyboardVoice, build_voice
 
-        vcfg = yaml.safe_load(open(args.voice_config)) if Path(args.voice_config).exists() else {}
+        vcfg = yaml.safe_load(open(args.voice_config, encoding="utf-8")) if Path(args.voice_config).exists() else {}
         voice = build_voice(args.voice or vcfg.get("mode", "keys"), vcfg)
         verifier = FallVerifier(voice, vcfg.get("verify"))
         print(f"voice check: {args.voice or vcfg.get('mode', 'keys')} | decisions -> {args.events}")
@@ -128,13 +128,13 @@ def main() -> None:
 
     risk = None
     if not args.no_risk:
-        rcfg = yaml.safe_load(open(args.risk_config)) if Path(args.risk_config).exists() else {}
+        rcfg = yaml.safe_load(open(args.risk_config, encoding="utf-8")) if Path(args.risk_config).exists() else {}
         risk = RiskSuite(rcfg, zone_map, camera=args.camera)
         print(f"fall prevention: unsteady warning on | bed exit {'on' if risk.bed else 'off (no bed zone)'} "
               f"| risk measurements -> {risk.store.path}")
     if fall or risk:
         args.events.parent.mkdir(parents=True, exist_ok=True)
-        events_f = open(args.events, "a")
+        events_f = open(args.events, "a", encoding="utf-8")
     camera = args.camera or (zone_map.camera if zone_map else "camera")
     run_id = time.strftime("%Y%m%d-%H%M%S")  # case ids restart every run: (camera, run, case_id) is unique
     current = {"vis": None, "n": 0}
@@ -174,7 +174,7 @@ def main() -> None:
         events_f.flush()
 
     risk_banner = None
-    writer, log_f, show_zones = None, (open(args.log, "w") if args.log else None), True
+    writer, log_f, show_zones = None, (open(args.log, "w", encoding="utf-8") if args.log else None), True
     n, t_last, fps = 0, time.time(), 0.0
     with open_source(source) as cam:
         print(f"source={source} live={cam.live} privacy={privacy} zones={'yes' if zone_map else 'no'}")

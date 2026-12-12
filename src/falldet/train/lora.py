@@ -105,5 +105,5 @@ def train_lora(
         if bad >= t["patience"]:
             log.info("early stopping (no val improvement for %d epochs)", t["patience"])
             break
-    (save_dir / "history.json").write_text(json.dumps(history, indent=1))
+    (save_dir / "history.json").write_text(json.dumps(history, indent=1), encoding="utf-8")
     return history

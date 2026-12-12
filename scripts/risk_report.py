@@ -30,7 +30,7 @@ def main() -> None:
     ap.add_argument("--json", type=Path, help="also write the report here")
     args = ap.parse_args()
 
-    cfg = yaml.safe_load(open(args.config)) if Path(args.config).exists() else {}
+    cfg = yaml.safe_load(open(args.config, encoding="utf-8")) if Path(args.config).exists() else {}
     days = args.days or cfg.get("days", 7)
     files = [args.dir / f"{args.camera}.jsonl"] if args.camera else sorted(args.dir.glob("*.jsonl"))
     report = {}
@@ -51,7 +51,7 @@ def main() -> None:
             print(f"   {d['day']}  {d['score'] if d['score'] is not None else '-':>4}  {d['band'] or ''}")
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps(report, indent=1))
+        args.json.write_text(json.dumps(report, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

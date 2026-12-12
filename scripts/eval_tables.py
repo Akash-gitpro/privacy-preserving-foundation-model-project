@@ -73,7 +73,7 @@ def build(cfg: dict, sample: bool = False) -> list:
     t["t6_severity"] = S.severity_table(_json(cfg.get("severity_report")))
     t["t7_latency"] = S.latency_table(benches)
     t["t8_prefall"] = S.prefall_table(_json(cfg.get("prefall")))
-    risk_cfg = yaml.safe_load(open("configs/risk.yaml")) if Path("configs/risk.yaml").exists() else {}
+    risk_cfg = yaml.safe_load(open("configs/risk.yaml", encoding="utf-8")) if Path("configs/risk.yaml").exists() else {}
     t["t9a_risk_reference"] = S.risk_reference_table((risk_cfg or {}).get("weights"))
     t["t9b_risk_rooms"] = S.risk_rooms_table(_json(cfg.get("risk_report")))
     alerts_dir = Path(cfg["alerts_dir"]) if cfg.get("alerts_dir") else None

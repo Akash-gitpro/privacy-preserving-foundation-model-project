@@ -113,12 +113,12 @@ class SeverityModel:
     def save(self, path: str | Path) -> Path:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(self.to_dict(), indent=2))
+        path.write_text(json.dumps(self.to_dict(), indent=2), encoding="utf-8")
         return path
 
     @classmethod
     def load(cls, path: str | Path) -> SeverityModel:
-        d = json.loads(Path(path).read_text())
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(d["weights"], d["bias"], d.get("bands", dict(DEFAULT_BANDS)), d.get("zone_risk", {}), d.get("meta", {}))
 
 

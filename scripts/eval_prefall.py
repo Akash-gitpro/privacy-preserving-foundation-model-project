@@ -37,7 +37,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("results/prefall.json"))
     args = ap.parse_args()
 
-    cfg = yaml.safe_load(open(args.config)) if Path(args.config).exists() else {}
+    cfg = yaml.safe_load(open(args.config, encoding="utf-8")) if Path(args.config).exists() else {}
     icfg = cfg.get("instability") or {}
     alarms = None
     if args.run:
@@ -60,7 +60,7 @@ def main() -> None:
     report = {"summary": summarize(rows), "by_dataset": {d: summarize(rs) for d, rs in by.items()},
               "settings": {"fps": args.fps, "instability": icfg, "run": str(args.run) if args.run else None}, "videos": rows}
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(report, indent=1))
+    args.out.write_text(json.dumps(report, indent=1), encoding="utf-8")
     print(json.dumps(report["summary"], indent=1))
     print("saved", args.out)
 

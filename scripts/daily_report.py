@@ -59,7 +59,7 @@ def main() -> None:
         start = trend[0]["day"]
         period = summarize([i for i in incs if start <= i["day"] <= args.day])
         args.json.write_text(json.dumps({"day": rep | {"incidents": len(rep["incidents"])}, "trend": trend,
-                                         "period": period}, indent=1))
+                                         "period": period}, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

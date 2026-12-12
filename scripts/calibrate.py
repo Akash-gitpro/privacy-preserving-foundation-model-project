@@ -41,11 +41,11 @@ def main() -> None:
 
     res_path = args.run / "results.json"
     if res_path.exists():
-        res = json.loads(res_path.read_text())
+        res = json.loads(res_path.read_text(encoding="utf-8"))
         name = next((k for k, v in res.items() if isinstance(v, dict) and str(v.get("checkpoint", "")).endswith("_best.pt")), None)
         if name:
             res[name]["uncertainty"] = block
-            res_path.write_text(json.dumps(res, indent=1, default=float))
+            res_path.write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
     print(json.dumps(block, indent=1))
 
 

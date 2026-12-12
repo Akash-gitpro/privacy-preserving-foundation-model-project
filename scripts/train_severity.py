@@ -47,7 +47,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
-    cfg = yaml.safe_load(open(args.config)) if Path(args.config).exists() else {}
+    cfg = yaml.safe_load(open(args.config, encoding="utf-8")) if Path(args.config).exists() else {}
     out = args.out or Path(cfg.get("model", "configs/severity_model.json"))
     bands, zone_risk = cfg.get("bands", DEFAULT_BANDS), cfg.get("zone_risk", {})
 
@@ -88,7 +88,7 @@ def main() -> None:
     report["weights"], report["bias"] = model.weights, model.bias
     model.save(out)
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, indent=1))
+    args.report.write_text(json.dumps(report, indent=1), encoding="utf-8")
     print(json.dumps(report, indent=1))
     print("saved", out)
 

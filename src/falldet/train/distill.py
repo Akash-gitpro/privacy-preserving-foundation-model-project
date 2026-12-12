@@ -221,7 +221,7 @@ def run_distillation(cfg: dict, out_dir: str | Path) -> dict:
         loss, nn.CrossEntropyLoss(weight=class_weights(y_train, device)), t, device,
         lambda m: save_checkpoint(ckpt, m, "video", kd["student"], meta),
     )
-    (out_dir / "student_history.json").write_text(json.dumps(hist, indent=1))
+    (out_dir / "student_history.json").write_text(json.dumps(hist, indent=1), encoding="utf-8")
 
     best, _ = load_checkpoint(ckpt, device)
     probs = {p: predict_probs(best, _loader(data.windows[p], data.frames, cfg, t["batch"]), device)[0] for p in ("train", "val", "test")}
@@ -258,6 +258,6 @@ def calibrate_student_run(cfg: dict, run_dir: str | Path) -> dict:
 def _check_teacher_privacy(teacher_run: Path, privacy: str) -> None:
     res = teacher_run / "results.json"
     if res.exists():
-        t_priv = json.loads(res.read_text()).get("meta", {}).get("privacy")
+        t_priv = json.loads(res.read_text(encoding="utf-8")).get("meta", {}).get("privacy")
         if t_priv and t_priv != privacy:
             log.warning("teacher was trained on %r frames but the student uses %r", t_priv, privacy)
