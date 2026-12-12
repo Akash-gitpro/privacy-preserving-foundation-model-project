@@ -105,6 +105,27 @@ def test_gmdcsa24(tmp_path):
     assert not adl.has_fall and adl.hard_negative
 
 
+def test_gmdcsa24_real_csv_format(tmp_path):
+    # rows as written in the published GMDCSA24 files (unquoted, "Falling (SW)", a missing "to", an untimed fall)
+    s = tmp_path / "Subject 4"
+    for i in ("01", "09", "15", "16"):
+        write_video(s / "Fall" / f"{i}.mp4", 5)
+    (s / "Fall.csv").write_text(
+        "File Name,Length (seconds),Time of Recording,Attire,Description, Classes\n"
+        "01.mp4,06, Day (Light On),Full T-shirt & Trousers, Left side Fall, Falling (SW)[3.4 to 6]; Sitting[0 to 3.4]\n"
+        "09.mp4,06,Day,Shirt,desc, Falling (BW)[2.3 6]; Sitting[0 to 2]\n"
+        "15.mp4,04,Day,Shirt,desc, Falling (FW); Sitting[0 to 1.7]\n"
+        "16.mp4,05,Day,Shirt,desc, Fall (FW)[1 to 2]; Falling (BW[3 to 4]\n"
+    )
+    assert gmdcsa24.parse_classes("Falling (SW)[3.4 to 6]; Sitting[0 to 3.4]") == {"sw": [[3.4, 6.0]], "sitting": [[0.0, 3.4]]}
+    recs = {r.video_id: r for r in gmdcsa24.parse(tmp_path)}
+    assert recs["Subject_4/Fall/01"].fall_segments == [[3.4, 6.0]]
+    assert recs["Subject_4/Fall/09"].fall_segments == [[2.3, 6.0]]
+    assert recs["Subject_4/Fall/15"].fall_segments == [[1.7, 4.0]]
+    assert recs["Subject_4/Fall/16"].fall_segments == [[1.0, 4.0]]   # gaps under 1 s are merged
+    assert all(r.has_fall for r in recs.values())
+
+
 def test_kinetics_and_custom(tmp_path):
     k = tmp_path / "k"
     write_video(k / "clips" / "yoga" / f"{kinetics_negatives.clip_filename('abc_DEF', 5, 15)}", 5)
