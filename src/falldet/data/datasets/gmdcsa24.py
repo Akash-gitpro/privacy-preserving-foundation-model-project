@@ -30,6 +30,9 @@ from ._common import is_hard_negative, merge_segments
 
 log = logging.getLogger(__name__)
 
+# The Zenodo zip has old CSVs without fall times; the authors' v2 CSVs are bundled here (CC BY 4.0).
+BUNDLED_LABELS = Path(__file__).with_name("gmdcsa24_labels")
+
 NAME = "gmdcsa24"
 FPS = 30.0
 FALL_CLASSES = {"bw", "fw", "sw", "fall"}
@@ -94,15 +97,29 @@ def _read_csv(path: Path) -> dict[str, tuple[str, float]]:
     return out
 
 
+def _labels(subj_dir: Path, kind: str) -> dict[str, tuple[str, float]]:
+    """The subject's own CSV if it has fall times (a ``Classes`` column), else the bundled v2 copy."""
+    own = subj_dir / f"{kind}.csv"
+    labels = _read_csv(own) if own.exists() else {}
+    if any(text.strip() for text, _ in labels.values()):
+        return labels
+    num = re.search(r"\d+", subj_dir.name)
+    bundled = BUNDLED_LABELS / f"Subject_{num.group(0) if num else ''}_{kind}.csv"
+    if bundled.exists():
+        log.info("gmdcsa24: %s has no fall times; using bundled %s", own, bundled.name)
+        return _read_csv(bundled)
+    return labels
+
+
 def parse(raw: Path) -> list[VideoRecord]:
     raw = Path(raw)
     records: list[VideoRecord] = []
     for subj_dir in sorted(p for p in raw.rglob("Subject*") if p.is_dir()):
         for kind in ("ADL", "Fall"):
-            vid_dir, csv_path = subj_dir / kind, subj_dir / f"{kind}.csv"
+            vid_dir = subj_dir / kind
             if not vid_dir.is_dir():
                 continue
-            labels = _read_csv(csv_path) if csv_path.exists() else {}
+            labels = _labels(subj_dir, kind)
             for v in sorted(vid_dir.glob("*.mp4")):
                 text, length = labels.get(v.stem, ("", 0.0))
                 classes = parse_classes(text)
