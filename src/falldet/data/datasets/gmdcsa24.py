@@ -6,8 +6,10 @@ Content: 4 subjects, 79 fall + 81 ADL clips, MP4 30 fps, mostly 1280x720,
 Labels:  ``Subject N/ADL.csv`` and ``Subject N/Fall.csv`` with columns
          ``File Name, Length (seconds), Time of Recording, Attire, Description, Classes``.
          ``Classes`` lists intervals in seconds, e.g.
-         ``BW[2.1 to 3.0]; Lying[3.0 to 8.0]`` or ``Standing[2.4 to 3.6; 6.6 to 7.9]``.
-         Fall classes are ``BW``, ``FW``, ``SW`` (backward/forward/sideward).
+         ``Falling (SW)[3.4 to 6]; Sitting[0 to 3.4]`` (the real files),
+         ``BW[2.1 to 3.0]`` or ``Standing[2.4 to 3.6; 6.6 to 7.9]``.
+         Fall classes name ``BW``, ``FW`` or ``SW`` (backward/forward/sideward),
+         as ``Falling (SW)``, ``Fall (FW)`` or bare ``SW``; one row has a missing ``)``.
 
 Expected raw layout::
 
@@ -30,20 +32,37 @@ log = logging.getLogger(__name__)
 
 NAME = "gmdcsa24"
 FPS = 30.0
-FALL_CLASSES = {"bw", "fw", "sw"}
+FALL_CLASSES = {"bw", "fw", "sw", "fall"}
 POST_FALL_CLASSES = ("lying", "laying", "sleeping", "fallen")
-_CLASS_RE = re.compile(r"([A-Za-z][A-Za-z _/-]*?)\s*\[([^\]]*)\]")
-_INTERVAL_RE = re.compile(r"([\d.]+)\s*to\s*([\d.]+)")
+_CLASS_RE = re.compile(r"([^;\[\]]+?)\s*\[([^\]]*)\]")
+_FALL_RE = re.compile(r"\b(fall|falling|bw|fw|sw)\b")
+_INTERVAL_RE = re.compile(r"([\d.]+)\s*(?:to|-)?\s*([\d.]+)")   # one row writes "[2.3 6]"
 
 
 def parse_classes(text: str) -> dict[str, list[list[float]]]:
-    """``"BW[2 to 3]; Lying[3 to 8]"`` -> ``{"bw": [[2, 3]], "lying": [[3, 8]]}``."""
+    """``"Falling (SW)[2 to 3]; Lying[3 to 8]"`` -> ``{"sw": [[2, 3]], "lying": [[3, 8]]}``.
+
+    Fall classes are keyed by their direction (``bw``/``fw``/``sw``), or ``fall`` when none is given.
+    """
     out: dict[str, list[list[float]]] = {}
     for name, body in _CLASS_RE.findall(text):
-        key = name.strip().lower()
+        key = name.strip().strip(",").strip().lower()
+        if _FALL_RE.search(key):
+            direction = re.search(r"\b(bw|fw|sw)\b", key)
+            key = direction.group(1) if direction else "fall"
         for a, b in _INTERVAL_RE.findall(body):
             out.setdefault(key, []).append([float(a), float(b)])
     return out
+
+
+def untimed_fall(text: str, length: float, classes: dict[str, list[list[float]]]) -> list[list[float]]:
+    """A fall named without an interval (``"Falling (FW); Sitting[0 to 1.7]"``): it runs from the end
+    of the other activities to the end of the clip."""
+    named = [p.strip().lower() for p in text.split(";") if "[" not in p]
+    if length <= 0 or not any(_FALL_RE.search(n) for n in named):
+        return []
+    start = max((seg[1] for v in classes.values() for seg in v), default=0.0)
+    return [[start, length]] if start < length else []
 
 
 def fall_segments_from_classes(classes: dict[str, list[list[float]]], max_gap: float = 1.0) -> list[list[float]]:
@@ -59,15 +78,19 @@ def fall_segments_from_classes(classes: dict[str, list[list[float]]], max_gap: f
     return merge_segments(segs, gap=max_gap)
 
 
-def _read_csv(path: Path) -> dict[str, str]:
-    """``{file_name: classes_string}``."""
-    out: dict[str, str] = {}
+def _read_csv(path: Path) -> dict[str, tuple[str, float]]:
+    """``{file_name: (classes_string, length_seconds)}``."""
+    out: dict[str, tuple[str, float]] = {}
     with open(path, newline="", encoding="utf-8-sig", errors="ignore") as f:
         for row in csv.DictReader(f):
             row = {k.strip().lower(): (v or "") for k, v in row.items() if k}
             name = row.get("file name") or row.get("filename") or ""
             if name:
-                out[Path(name.strip()).stem] = row.get("classes", "")
+                try:
+                    length = float(row.get("length (seconds)", "") or 0)
+                except ValueError:
+                    length = 0.0
+                out[Path(name.strip()).stem] = (row.get("classes", ""), length)
     return out
 
 
@@ -81,8 +104,11 @@ def parse(raw: Path) -> list[VideoRecord]:
                 continue
             labels = _read_csv(csv_path) if csv_path.exists() else {}
             for v in sorted(vid_dir.glob("*.mp4")):
-                classes = parse_classes(labels.get(v.stem, ""))
-                segs = fall_segments_from_classes(classes) if kind == "Fall" else []
+                text, length = labels.get(v.stem, ("", 0.0))
+                classes = parse_classes(text)
+                segs = []
+                if kind == "Fall":
+                    segs = fall_segments_from_classes(classes) or untimed_fall(text, length, classes)
                 if kind == "Fall" and not segs:
                     log.warning("gmdcsa24: no fall interval for %s; skipped", v)
                     continue

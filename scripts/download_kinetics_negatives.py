@@ -46,17 +46,25 @@ def fetch_annotations(root: Path) -> Path:
     return csv_path
 
 
-def download_clip(youtube_id: str, start: int, end: int, out: Path) -> bool:
+def download_clip(youtube_id: str, start: int, end: int, out: Path, timeout: float = 60) -> tuple[bool, str]:
+    """``(ok, last error line)``; one clip, only its annotated segment."""
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
-        "yt-dlp", "-q", "--no-warnings", "-f", "mp4[height<=480]/best[height<=480]/best",
+        "yt-dlp", "-q", "--no-warnings", "--socket-timeout", "15", "--retries", "1",
+        "-f", "mp4[height<=480]/best[height<=480]/best",
         "--download-sections", f"*{start}-{end}", "--force-keyframes-at-cuts",
         "-o", str(out), f"https://www.youtube.com/watch?v={youtube_id}",
     ]
     try:
-        return subprocess.run(cmd, timeout=180, capture_output=True).returncode == 0 and out.exists()
+        p = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
     except subprocess.TimeoutExpired:
-        return False
+        return False, "timed out"
+    ok = p.returncode == 0 and out.exists()
+    err = next((ln for ln in reversed((p.stderr or "").splitlines()) if ln.strip()), "")
+    return ok, err
+
+
+BLOCKED_HINTS = ("Sign in to confirm", "not a bot", "HTTP Error 429", "Too Many Requests")
 
 
 def main() -> None:
@@ -65,6 +73,9 @@ def main() -> None:
     ap.add_argument("--per-class", type=int, default=40)
     ap.add_argument("--classes", nargs="*", default=list(HARD_NEGATIVE_CLASSES))
     ap.add_argument("--annotations-only", action="store_true", help="only fetch and filter the CSVs")
+    ap.add_argument("--max-tries", type=int, default=0, help="videos tried per class (default 3 x --per-class)")
+    ap.add_argument("--timeout", type=float, default=60, help="seconds per clip")
+    ap.add_argument("--give-up-after", type=int, default=25, help="stop everything after this many failures in a row")
     args = ap.parse_args()
 
     rows = read_annotations(fetch_annotations(args.root), tuple(args.classes))
@@ -72,21 +83,39 @@ def main() -> None:
     missing = sorted(set(args.classes) - known)
     if missing:
         print("WARNING: not Kinetics-700 classes (ignored):", missing)
-    print({c: sum(r["label"] == c for r in rows) for c in sorted(known)})
+    print({c: sum(r["label"] == c for r in rows) for c in sorted(known)}, flush=True)
     if args.annotations_only:
         return
     if not shutil.which("yt-dlp") or not shutil.which("ffmpeg"):
         raise SystemExit("yt-dlp and ffmpeg are required: pip install yt-dlp; apt install ffmpeg")
 
+    # Many Kinetics videos are gone, and YouTube often blocks cloud machines (Colab): cap the attempts so a
+    # blocked run ends in minutes instead of trying every one of thousands of videos.
+    max_tries = args.max_tries or 3 * args.per_class
+    total_got, total_fail_streak = 0, 0
     for cls in sorted(known):
         got, tried = 0, 0
         for r in (r for r in rows if r["label"] == cls):
-            if got >= args.per_class:
+            if got >= args.per_class or tried >= max_tries:
                 break
             out = args.root / "clips" / cls.replace(" ", "_") / clip_filename(r["youtube_id"], int(r["time_start"]), int(r["time_end"]))
             tried += 1
-            got += out.exists() or download_clip(r["youtube_id"], int(r["time_start"]), int(r["time_end"]), out)
-        print(f"{cls:40s} {got}/{tried} clips")
+            if out.exists():
+                got += 1
+                continue
+            ok, err = download_clip(r["youtube_id"], int(r["time_start"]), int(r["time_end"]), out, args.timeout)
+            got += ok
+            total_fail_streak = 0 if ok else total_fail_streak + 1
+            if total_fail_streak >= args.give_up_after:
+                blocked = any(h in err for h in BLOCKED_HINTS)
+                print(f"{cls:40s} {got}/{tried} clips", flush=True)
+                print(f"!! {total_fail_streak} downloads in a row failed ({'YouTube is blocking this machine' if blocked else err or 'unknown error'}). "
+                      f"Stopping: {total_got + got} clips so far. Training continues without (more) Kinetics clips; "
+                      "you can add look-alike clips to data/raw/custom instead (see docs/datasets.md).", flush=True)
+                return
+        total_got += got
+        print(f"{cls:40s} {got}/{tried} clips", flush=True)
+    print(f"total: {total_got} clips", flush=True)
 
 
 if __name__ == "__main__":
