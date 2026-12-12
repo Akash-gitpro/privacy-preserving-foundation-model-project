@@ -94,12 +94,12 @@ class RunOutput:
 def load_run(path: str | Path) -> RunOutput:
     path = Path(path)
     run_dir = path if path.is_dir() else path.parent
-    res = json.loads((run_dir / "results.json").read_text())
+    res = json.loads((run_dir / "results.json").read_text(encoding="utf-8"))
     meta = res.get("meta", {})
     windows, videos, settings = [], {}, {}
     wpath = run_dir / "test_windows.json"
     if wpath.exists():
-        w = json.loads(wpath.read_text())
+        w = json.loads(wpath.read_text(encoding="utf-8"))
         windows = [Window(u, int(s), int(lab)) for u, s, lab in w["windows"]]
         videos, settings = w.get("videos", {}), w.get("settings") or {}
     models = []

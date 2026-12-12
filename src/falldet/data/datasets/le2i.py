@@ -37,7 +37,7 @@ POST_FALL_S = 1.0
 
 def read_annotation(txt: Path) -> tuple[int, int] | None:
     """Return ``(start_frame, end_frame)`` (1-indexed) or ``None`` if no fall."""
-    lines = [ln.strip() for ln in txt.read_text(errors="ignore").splitlines() if ln.strip()]
+    lines = [ln.strip() for ln in txt.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
     if len(lines) < 2 or not (lines[0].isdigit() and lines[1].isdigit()):
         # Some files start directly with bounding boxes (comma separated) -> no fall
         return None

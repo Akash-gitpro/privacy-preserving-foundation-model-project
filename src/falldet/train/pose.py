@@ -120,7 +120,7 @@ def run_pose_experiment(cfg: dict, out_dir: str | Path, detector: PersonDetector
     hist = fit(model, loader("train", augment=True), loader("val"), data.labels("val"), loss,
                nn.CrossEntropyLoss(weight=class_weights(y_train, device)), pc["train"], device,
                lambda m: save_checkpoint(ckpt, m, "pose", pc["arch"], meta))
-    (out_dir / "pose_history.json").write_text(json.dumps(hist, indent=1))
+    (out_dir / "pose_history.json").write_text(json.dumps(hist, indent=1), encoding="utf-8")
 
     best, _ = load_checkpoint(ckpt, device)
     probs = {p: predict_probs(best, loader(p), device)[0] for p in ("train", "val", "test")}

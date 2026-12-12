@@ -57,7 +57,7 @@ def save_test_windows(out_dir: Path, data, cfg: dict | None = None) -> Path:
         payload["settings"] = {"fps": d.get("fps"), "window": d.get("window"), "stride": d.get("stride"),
                                "threshold": det.get("threshold"), "min_consecutive": det.get("min_consecutive")}
     path = out_dir / "test_windows.json"
-    path.write_text(json.dumps(payload))
+    path.write_text(json.dumps(payload), encoding="utf-8")
     return path
 
 
@@ -67,5 +67,5 @@ def save_results(out_dir: Path, results: dict, probs: dict[str, np.ndarray] | No
     for name, p in (probs or {}).items():
         np.save(out_dir / f"test_probs_{name}.npy", p)
     path = out_dir / "results.json"
-    path.write_text(json.dumps(results, indent=1, default=float))
+    path.write_text(json.dumps(results, indent=1, default=float), encoding="utf-8")
     return path

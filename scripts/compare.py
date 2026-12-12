@@ -32,7 +32,7 @@ def main() -> None:
         raise SystemExit("no results found in the given runs")
     md = to_markdown(rows, yolo, env)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.with_suffix(".md").write_text(md + "\n")
+    args.out.with_suffix(".md").write_text(md + "\n", encoding="utf-8")
     write_csv(rows, args.out.with_suffix(".csv"))
     print(md)
     print(f"\nsaved {args.out.with_suffix('.md')} and {args.out.with_suffix('.csv')}")

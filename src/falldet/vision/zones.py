@@ -61,13 +61,13 @@ class ZoneMap:
     # ------------------------------------------------------------------ io
     @classmethod
     def load(cls, path: str | Path) -> ZoneMap:
-        d = json.loads(Path(path).read_text())
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(d.get("camera", Path(path).stem), [Zone(**z) for z in d.get("zones", [])])
 
     def save(self, path: str | Path) -> Path:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"camera": self.camera, "zones": [asdict(z) for z in self.zones]}, indent=2))
+        path.write_text(json.dumps({"camera": self.camera, "zones": [asdict(z) for z in self.zones]}, indent=2), encoding="utf-8")
         return path
 
     # ------------------------------------------------------------------ queries

@@ -30,7 +30,7 @@ HARD_NEG_PREFIXES = ("prayer", "namaz", "floorsit", "kneel", "yoga", "lying", "l
 def _read_labels(path: Path) -> dict[str, list[list[float]]]:
     out: dict[str, list[list[float]]] = {}
     if path.exists():
-        with open(path, newline="") as f:
+        with open(path, newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 out.setdefault(Path(row["file"]).stem, []).append([float(row["start_s"]), float(row["end_s"])])
     return out

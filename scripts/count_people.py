@@ -45,7 +45,7 @@ def main() -> None:
     uids = [r.uid for r in data.split["test"]]
     counts = count_all(data.frames, uids, det, args.every, args.min_conf)
     out = args.out or args.run / "people_counts.json"
-    out.write_text(json.dumps(counts, indent=1))
+    out.write_text(json.dumps(counts, indent=1), encoding="utf-8")
     hist = Counter(min(3, round(c["p90"])) for c in counts.values())
     print({("3+" if k == 3 else str(k)): v for k, v in sorted(hist.items())}, "videos by people in view")
     print("saved", out)

@@ -90,9 +90,9 @@ def _write_run(root: Path, name: str, meta: dict, models: dict[str, tuple], vide
         p = _probs(ws, videos, skill, hn_skill, rng)
         np.save(d / f"test_probs_{key}.npy", p)
         res[key] = _block(ws, videos, p, arch, params, rng, unc, **extra)
-    (d / "results.json").write_text(json.dumps(res, indent=1, default=float))
+    (d / "results.json").write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
     (d / "test_windows.json").write_text(json.dumps({"windows": ws, "videos": videos, "settings": {
-        "fps": 30, "window": 32, "stride": 8, "threshold": 0.5, "min_consecutive": 2}}))
+        "fps": 30, "window": 32, "stride": 8, "threshold": 0.5, "min_consecutive": 2}}), encoding="utf-8")
     return d
 
 
@@ -134,7 +134,7 @@ def make_sample_inputs(root: str | Path, seed: int = 0) -> dict:
         rows.append({"model": "yolo11n-pose @640", "kind": "detector", "latency_ms": lat, "p95_ms": round(lat * 1.2, 2),
                      "fps": round(1000 / lat, 1), "params": 2_900_000})
         p = res / f"bench_{label.split()[0].lower()}.json"
-        p.write_text(json.dumps({"environment": {"label": label, "device": "cuda" if prec == "fp16" else "cpu"}, "results": rows}))
+        p.write_text(json.dumps({"environment": {"label": label, "device": "cuda" if prec == "fp16" else "cpu"}, "results": rows}), encoding="utf-8")
         benches.append(str(p))
 
     sev = root / "runs" / "hardneg_severity" / "report.json"
@@ -144,7 +144,7 @@ def make_sample_inputs(root: str | Path, seed: int = 0) -> dict:
                                                          "band_too_low": 0.03, "red_recall": 0.95},
                                "nurse_agreement_before": {"n": 24, "mae_points": 13.2, "spearman": 0.71, "band_agreement": 0.67,
                                                           "band_too_low": 0.17, "red_recall": 0.75},
-                               "nurse_agreement_cv": {"mae_points": 8.4, "band_agreement": 0.79}}))
+                               "nurse_agreement_cv": {"mae_points": 8.4, "band_agreement": 0.79}}), encoding="utf-8")
 
     def pre(n, w, b, lead, adl, hn):
         return {"fall_videos": n, "warned_share": w, "warned_before_start_share": b, "median_lead_s": lead, "falls_with_alarm": n,
@@ -153,7 +153,7 @@ def make_sample_inputs(root: str | Path, seed: int = 0) -> dict:
     (res / "prefall.json").write_text(json.dumps({"summary": pre(48, 0.44, 0.21, 0.35, 1.8, 3.9),
                                                   "by_dataset": {"urfall": pre(15, 0.4, 0.2, 0.3, 1.2, None),
                                                                  "gmdcsa24": pre(17, 0.47, 0.24, 0.42, 2.1, None),
-                                                                 "le2i": pre(16, 0.44, 0.19, 0.33, 2.0, None)}}))
+                                                                 "le2i": pre(16, 0.44, 0.19, 0.33, 2.0, None)}}), encoding="utf-8")
 
     from ..risk.score import fall_risk
 
@@ -165,7 +165,7 @@ def make_sample_inputs(root: str | Path, seed: int = 0) -> dict:
         r = fall_risk(recs, 7.0)
         r["daily"] = [{"day": f"2026-12-{d:02d}", "score": max(0, (r["score"] or 0) - 6 + d - 8)} for d in range(8, 15)]
         risk[cam] = r
-    (res / "risk.json").write_text(json.dumps(risk))
+    (res / "risk.json").write_text(json.dumps(risk), encoding="utf-8")
 
     alerts = root / "runs" / "alerts"
     alerts.mkdir(parents=True, exist_ok=True)
@@ -179,8 +179,8 @@ def make_sample_inputs(root: str | Path, seed: int = 0) -> dict:
                         "opened": t0, "accepted_at": acc, "closed_at": (acc or t0) + 200, "responder": "nurse_asha" if acc else None,
                         "reminders": int(((acc or t0 + 30) - t0) // 60), "band": "red" if i % 5 == 0 else "amber", "room": "room1"}
         log += [{"t": t0, "incident": i, "event": "opened"}, {"t": t0 + float(rng.uniform(0.3, 1.5)), "incident": i, "event": "sent"}]
-    (alerts / "incidents.json").write_text(json.dumps(incs))
-    (alerts / "log.jsonl").write_text("\n".join(json.dumps(x) for x in log) + "\n")
+    (alerts / "incidents.json").write_text(json.dumps(incs), encoding="utf-8")
+    (alerts / "log.jsonl").write_text("\n".join(json.dumps(x) for x in log) + "\n", encoding="utf-8")
 
     trials, events = [], []
     t = dt.datetime(2026, 12, 14, 10, 0)
@@ -205,14 +205,14 @@ def make_sample_inputs(root: str | Path, seed: int = 0) -> dict:
             typ = "bed_exit" if truth == "bed_exit" else "unsteady"
             events.append({"kind": "warning", "type": typ, "camera": "room1",
                            "time": (start + dt.timedelta(seconds=22)).strftime("%Y-%m-%d %H:%M:%S")})
-    with open(res / "trials.csv", "w", newline="") as f:
+    with open(res / "trials.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, list(trials[0]))
         w.writeheader()
         w.writerows(trials)
-    (root / "runs" / "events.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\n")
+    (root / "runs" / "events.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
 
     counts = {u: {"p90": (2 if v["dataset"] == "kinetics_neg" and i % 2 else 3 if i % 7 == 0 else 1)} for i, (u, v) in enumerate(videos.items())}
-    (root / "runs" / "hardneg" / "people_counts.json").write_text(json.dumps(counts))
+    (root / "runs" / "hardneg" / "people_counts.json").write_text(json.dumps(counts), encoding="utf-8")
 
     r = root.as_posix()
     return {"runs": [f"{r}/runs/hardneg*", f"{r}/runs/hardneg_cross/*"], "bench": benches, "severity_report": str(sev),

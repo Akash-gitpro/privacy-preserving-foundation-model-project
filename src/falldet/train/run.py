@@ -85,5 +85,5 @@ def run_experiment(cfg: dict, out_dir: str | Path, models: tuple[str, ...] = ("b
 
     if {"baseline", "lora"} <= results.keys():
         results["chosen_on_val"] = "lora" if results["lora"]["val_f1"] >= results["baseline"]["val_f1"] else "baseline"
-    (out_dir / "results.json").write_text(json.dumps(results, indent=1, default=float))
+    (out_dir / "results.json").write_text(json.dumps(results, indent=1, default=float), encoding="utf-8")
     return results

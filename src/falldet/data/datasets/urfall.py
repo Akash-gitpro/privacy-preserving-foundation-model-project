@@ -43,7 +43,7 @@ def read_frame_labels(csv_path: Path) -> dict[str, dict[int, int]]:
     out: dict[str, dict[int, int]] = {}
     if not csv_path.exists():
         return out
-    for line in csv_path.read_text().splitlines():
+    for line in csv_path.read_text(encoding="utf-8").splitlines():
         p = line.strip().split(",")
         if len(p) >= 3 and p[1].lstrip("-").isdigit():
             out.setdefault(p[0], {})[int(p[1])] = int(p[2])

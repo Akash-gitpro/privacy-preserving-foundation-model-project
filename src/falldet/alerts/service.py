@@ -74,8 +74,8 @@ def load_secret(out_dir: Path, env_value: str = "") -> bytes:
     p = out_dir / "secret.txt"
     if not p.exists():
         out_dir.mkdir(parents=True, exist_ok=True)
-        p.write_text(secrets.token_hex(16))
-    return p.read_text().strip().encode()
+        p.write_text(secrets.token_hex(16), encoding="utf-8")
+    return p.read_text(encoding="utf-8").strip().encode()
 
 
 class AlertService:
@@ -117,7 +117,7 @@ class AlertService:
     def _next_id(self) -> int:
         p = self.out / "incidents.json"
         try:
-            return max((int(k) for k in json.loads(p.read_text())), default=0) + 1
+            return max((int(k) for k in json.loads(p.read_text(encoding="utf-8"))), default=0) + 1
         except (FileNotFoundError, ValueError):
             return 1
 
@@ -141,12 +141,12 @@ class AlertService:
         old = {}
         if p.exists():
             try:
-                old = json.loads(p.read_text())
+                old = json.loads(p.read_text(encoding="utf-8"))
             except ValueError:
                 old = {}
         old |= {str(i): inc.summary() for i, inc in self.ladder.incidents.items()}
         tmp = p.with_suffix(".tmp")
-        tmp.write_text(json.dumps(old, indent=1))
+        tmp.write_text(json.dumps(old, indent=1), encoding="utf-8")
         tmp.replace(p)
 
     def _feedback(self, inc, rec: dict) -> None:

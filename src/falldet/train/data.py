@@ -58,7 +58,7 @@ def make_split(cfg: dict[str, Any], records: list[VideoRecord]) -> Split:
 
 def load_split(path: str | Path, records: list[VideoRecord]) -> Split:
     """Split saved by an earlier run (``<run>/split.json``)."""
-    return split_from_ids(records, json.loads(Path(path).read_text()))
+    return split_from_ids(records, json.loads(Path(path).read_text(encoding="utf-8")))
 
 
 def prepare(cfg: dict[str, Any], out_dir: Path | None = None, split_file: str | Path | None = None) -> PreparedData:
@@ -68,7 +68,7 @@ def prepare(cfg: dict[str, Any], out_dir: Path | None = None, split_file: str | 
     split = load_split(split_file, records) if split_file else make_split(cfg, records)
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "split.json").write_text(json.dumps(split_to_ids(split), indent=1))
+        (out_dir / "split.json").write_text(json.dumps(split_to_ids(split), indent=1), encoding="utf-8")
 
     cache: dict[str, Path] = {}
     for name in d["datasets"]:

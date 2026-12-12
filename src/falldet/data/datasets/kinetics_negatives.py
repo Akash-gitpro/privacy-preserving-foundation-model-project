@@ -54,7 +54,7 @@ def clip_filename(youtube_id: str, start: int, end: int) -> str:
 def read_annotations(csv_path: Path, classes: tuple[str, ...] = HARD_NEGATIVE_CLASSES) -> list[dict]:
     """Rows of the Kinetics CSV whose label is in ``classes``."""
     wanted = set(classes)
-    with open(csv_path, newline="") as f:
+    with open(csv_path, newline="", encoding="utf-8") as f:
         return [row for row in csv.DictReader(f) if row["label"] in wanted]
 
 
