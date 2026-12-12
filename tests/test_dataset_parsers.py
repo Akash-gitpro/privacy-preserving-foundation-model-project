@@ -105,6 +105,20 @@ def test_gmdcsa24(tmp_path):
     assert not adl.has_fall and adl.hard_negative
 
 
+def test_gmdcsa24_zenodo_csv_uses_bundled_labels(tmp_path):
+    # the Zenodo zip's CSVs have no Classes column: fall times come from the bundled v2 copies
+    s = tmp_path / "Subject 1"
+    write_video(s / "Fall" / "01.mp4", 5)
+    write_video(s / "ADL" / "01.mp4", 5)
+    (s / "Fall.csv").write_text("File Name,Length,Description\n01.mp4,06 sec,Falling from sitting on the chair.\n")
+    (s / "ADL.csv").write_text("File Name,Length,Description\n01.mp4,08 sec,Sitting to sleeping.\n")
+    recs = {r.video_id: r for r in gmdcsa24.parse(tmp_path)}
+    assert recs["Subject_1/Fall/01"].fall_segments == [[3.4, 6.0]]
+    assert recs["Subject_1/ADL/01"].hard_negative   # bundled ADL row: Sitting; Sleeping
+    for n in range(1, 5):
+        assert len(gmdcsa24._read_csv(gmdcsa24.BUNDLED_LABELS / f"Subject_{n}_Fall.csv")) > 0
+
+
 def test_gmdcsa24_real_csv_format(tmp_path):
     # rows as written in the published GMDCSA24 files (unquoted, "Falling (SW)", a missing "to", an untimed fall)
     s = tmp_path / "Subject 4"
