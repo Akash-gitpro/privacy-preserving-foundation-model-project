@@ -47,12 +47,20 @@ def get_urfall(dst: Path, workers: int = 6) -> None:
 
 
 def get_gmdcsa24(dst: Path) -> None:
+    """Download, extract, then delete the 1 GB zip (Colab keeps data/ on a 15 GB Google Drive)."""
     zp = dst / "gmdcsa24.zip"
-    print("gmdcsa24.zip", download(GMDCSA24_URL, zp, timeout=300))
-    if zp.exists() and not any(p.is_dir() for p in dst.iterdir() if p.name != zp.name):
-        with zipfile.ZipFile(zp) as z:
-            z.extractall(dst)
-        print("extracted to", dst)
+    extracted = dst.exists() and any(p.is_dir() and any(p.rglob("*.mp4")) for p in dst.iterdir())
+    if extracted:
+        print("gmdcsa24 already extracted")
+    else:
+        print("gmdcsa24.zip", download(GMDCSA24_URL, zp, timeout=300))
+        if zp.exists():
+            with zipfile.ZipFile(zp) as z:
+                z.extractall(dst)
+            print("extracted to", dst)
+    if zp.exists() and any(p.is_dir() for p in dst.iterdir()):
+        zp.unlink()
+        print("removed gmdcsa24.zip (the extracted videos are kept)")
 
 
 def main() -> None:
